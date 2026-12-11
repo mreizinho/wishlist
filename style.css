@@ -72,6 +72,7 @@ h2, h3, p { margin: 0; }
 .search input { width: 100%; min-width: 0; padding-left: 0; border: 0; border-radius: 0; background: transparent; }
 .search:has(input:focus-visible) { border-color: var(--accent); }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding-bottom: 36px; }
+.grid[data-section="minifigs"] { max-width: 1048px; margin-inline: auto; }
 .card {
   min-width: 0; background: var(--paper); border: 1px solid var(--line); box-shadow: var(--shadow);
   transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
@@ -79,6 +80,10 @@ h2, h3, p { margin: 0; }
 .image-button { display: block; position: relative; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; }
 .image-wrap { display: grid; place-items: center; aspect-ratio: 1; position: relative; overflow: hidden; background: var(--photo); }
 .image-wrap img { position: absolute; width: 100%; height: 100%; object-fit: contain; transition: transform .35s ease; }
+.grid[data-section="minifigs"] .image-wrap { background: #fff; }
+.grid[data-section="minifigs"] .image-wrap img:not(.fallback) {
+  inset: 5%; width: 90%; height: 90%; object-position: center;
+}
 .image-wrap img.fallback { width: 42%; height: 60%; opacity: .5; }
 .condition-overlay {
   position: absolute; right: 10px; bottom: 10px; padding: 4px 7px;
@@ -89,6 +94,7 @@ h2, h3, p { margin: 0; }
 .card-body { padding: 14px; }
 .card h2, .card-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card h2 { font-size: 17px; margin: 6px 0 14px; }
+.grid[data-section="minifigs"] .card h2 { margin-block: 4px 8px; }
 .card-meta { color: var(--muted); font-size: 14px; }
 .amount { min-width: 0; color: var(--muted); font: 11px/1.35 'DM Mono', monospace; overflow-wrap: anywhere; }
 .card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 7px; }

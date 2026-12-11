@@ -144,6 +144,7 @@ function render() {
 
 function switchSection() {
   section = location.hash === '#sets' ? 'sets' : 'minifigs';
+  $('#items').dataset.section = section;
   $('#add-label').textContent = section === 'sets' ? 'Add set' : 'Add minifig';
   const fieldLabel = section === 'sets' ? 'theme' : 'group';
   $('#group-filter').setAttribute('aria-label', 'Filter by ' + fieldLabel);
