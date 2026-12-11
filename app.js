@@ -77,7 +77,7 @@ function catalogueLink(item, className) {
   link.rel = 'noopener noreferrer';
   link.setAttribute('aria-label', 'Open ' + item.name + ' in ' + (isSet ? 'Brickset' : 'BrickLink'));
   link.title = isSet ? 'Open on Brickset' : 'Open on BrickLink';
-  link.append(icon('open_in_new'));
+  link.append(icon(className === 'bricklink-catalogue-link' ? 'exit_to_app' : 'open_in_new'));
   return link;
 }
 
@@ -133,7 +133,12 @@ function card(item) {
   imageButton.setAttribute('aria-label', 'View details for ' + item.name);
   imageButton.addEventListener('click', () => openDetail(item));
   const imageWrap = node('div', 'image-wrap');
-  const link = catalogueLink(item, 'card-action');
+  const isMinifig = item.type === 'minifigs';
+  const link = catalogueLink(item, isMinifig ? 'bricklink-catalogue-link' : 'card-action');
+  if (isMinifig) {
+    link.title = 'Open ' + item.id + ' on BrickLink';
+    link.setAttribute('aria-label', link.title);
+  }
   imageWrap.append(itemPhoto(item));
   const body = node('div', 'card-body');
   imageButton.append(imageWrap);
@@ -154,11 +159,13 @@ function card(item) {
   edit.setAttribute('aria-label', 'Edit ' + item.name);
   edit.addEventListener('click', () => openEditor(item));
   const actions = node('div', 'card-actions');
-  actions.append(edit, link);
+  actions.append(edit);
+  if (!isMinifig) actions.append(link);
   if (item.quantity > 1) foot.append(node('span', 'card-meta', 'Qty ' + item.quantity));
   foot.append(actions);
   body.append(foot);
   result.append(imageButton, body);
+  if (isMinifig) result.append(link);
   return result;
 }
 
