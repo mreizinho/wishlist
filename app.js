@@ -187,6 +187,7 @@ function render() {
     && (!status || item.status === status)
     && [item.id, item.name, item.group, item.notes].some(value => value.toLowerCase().includes(query)));
   const sorters = {
+    id: (a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }),
     name: (a, b) => a.name.localeCompare(b.name),
     price: (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity),
     recent: (a, b) => (b.addedAt || 0) - (a.addedAt || 0)
