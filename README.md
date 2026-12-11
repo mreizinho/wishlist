@@ -10,6 +10,8 @@ The local server reads `.env.bricklink` and `.env.brickset` from this repository
 
 The local Minifigs editor uses the BrickLink average sold price for the last six months in EUR. It prefers new sales and checks used sales when there are no new sales. To carry refreshed prices to GitHub Pages, save the local entries, export your wishlist, and import that export on the hosted app. Import merges newer BrickLink prices into entries with the same ID.
 
+**Import from BrickLink** opens the code pill in Add Minifig. The hosted app uses the existing signed-in CMCollector importer, which accepts Star Wars BrickLink IDs. Sign into CMCollector in the same browser and allow the lookup popup. The local app handles BrickLink IDs across themes with the existing server configuration.
+
 Minifig lookups use BrickLink's primary catalogue category as the theme. Use **Get BrickLink theme** when editing an existing minifig locally. Export and import merges newer BrickLink themes into matching hosted entries. The sidebar lists the distinct themes in the current section, and selecting multiple tags shows items in any selected theme.
 
 The optional, git-ignored `wishlist-seed.json` contains the first import from the visible Minifigs and Sets tabs. A browser copies the snapshot on its first visit. Later edits live in that browser's local storage. Use the same browser profile and URL to return to the saved list. This version runs locally and has no live Google Sheets sync.

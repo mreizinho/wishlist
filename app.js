@@ -22,6 +22,11 @@ window.addEventListener('scroll', updateHeaderShadow, { passive: true });
 updateHeaderShadow();
 const idInput = $('#catalogue-id');
 const lookupButton = $('#lookup');
+const importButton = $('#open-bricklink-import');
+const importEntry = $('#bricklink-entry');
+const importCode = $('#bricklink-code');
+const importSubmit = $('#fetch-bricklink');
+const importPreview = $('#bricklink-preview');
 const feedback = $('#feedback');
 let section = 'minifigs';
 let items = [];
@@ -326,11 +331,17 @@ function openEditor(item = null) {
   form.reset();
   feedback.textContent = '';
   idInput.readOnly = Boolean(item);
-  lookupButton.hidden = !hasLocalCatalogue || (Boolean(item) && section === 'sets');
+  const isSet = section === 'sets';
+  const showImport = !item && !isSet;
+  $('#bricklink-import').hidden = !showImport;
+  setImportEntry(false);
+  importCode.value = '';
+  importPreview.hidden = true;
+  importPreview.removeAttribute('src');
+  lookupButton.hidden = !hasLocalCatalogue || showImport || (Boolean(item) && isSet);
   lookupButton.textContent = item ? 'Get BrickLink theme' : 'Get details';
   if (!item && !hasLocalCatalogue) feedback.textContent = 'Enter the catalogue ID and name to add this item.';
   $('#remove').hidden = !item;
-  const isSet = section === 'sets';
   $('#status-field').hidden = !isSet;
   $('#priority-field').hidden = isSet;
   $('#price-label').textContent = isSet ? 'Unit price (€)' : 'BrickLink price (€)';
@@ -345,7 +356,7 @@ function openEditor(item = null) {
   field('status').value = values.status ?? 'wanted';
   field('priority').checked = Boolean(item?.priority);
   editor.showModal();
-  (item ? field('name') : idInput).focus();
+  (item ? field('name') : showImport ? importButton : idInput).focus();
   if (item && !isSet && hasLocalCatalogue && item.price === null) refreshPrice();
 }
 
@@ -361,34 +372,109 @@ function validateId() {
   return false;
 }
 
-async function lookup() {
-  if (!validateId()) return;
+function setImportEntry(open) {
+  importEntry.hidden = !open;
+  importButton.hidden = open;
+  importButton.setAttribute('aria-expanded', String(open));
+}
+
+function hostedBrickLinkLookup(code, signal) {
+  const collectorOrigin = 'https://cmcollector.com';
+  const popup = window.open(collectorOrigin + '/wishlist-bricklink.html', 'wishlist-bricklink', 'popup,width=460,height=240');
+  if (!popup) return Promise.reject(Error('Allow the CMCollector popup and try the import again.'));
+  return new Promise((resolve, reject) => {
+    function finish(error, item) {
+      clearTimeout(timeout);
+      clearInterval(checkClosed);
+      window.removeEventListener('message', receive);
+      signal.removeEventListener('abort', abort);
+      popup.close();
+      if (error) reject(error);
+      else resolve(item);
+    }
+    function abort() { finish(new DOMException('Import cancelled', 'AbortError')); }
+    function receive(event) {
+      if (event.origin !== collectorOrigin || event.source !== popup) return;
+      const item = event.data;
+      if (item?.type === 'wishlist-bricklink-ready') {
+        popup.postMessage({ type: 'wishlist-bricklink-lookup', code }, collectorOrigin);
+      } else if (item?.type === 'wishlist-bricklink-result' && item.code === code) {
+        finish(item.error ? Error(item.error) : null, item);
+      }
+    }
+    const timeout = setTimeout(() => finish(Error('CMCollector lookup timed out. Try again.')), 40000);
+    const checkClosed = setInterval(() => {
+      if (popup.closed) finish(Error('The CMCollector popup was closed.'));
+    }, 500);
+    window.addEventListener('message', receive);
+    signal.addEventListener('abort', abort, { once: true });
+  });
+}
+
+async function lookupCatalogue(code, signal) {
+  const query = new URLSearchParams({ type: section, id: code });
+  const response = await fetch('./api/lookup?' + query, { signal });
+  const item = await response.json();
+  if (!response.ok) throw Error(item.error);
+  return item;
+}
+
+async function lookup({ fromImport = false } = {}) {
+  if (!fromImport && !validateId()) return;
+  const code = fromImport ? importCode.value.trim().toLowerCase() : normalizedId();
+  if (fromImport && !patterns.minifigs.test(code)) {
+    feedback.textContent = 'Enter a valid BrickLink ID.';
+    importCode.focus();
+    return;
+  }
+  if (fromImport && !hasLocalCatalogue && !/^sw\d+[a-z]?$/.test(code)) {
+    feedback.textContent = 'CMCollector’s hosted import accepts Star Wars IDs. Enter other themes manually or use the local app.';
+    return;
+  }
   const request = new AbortController();
   lookupRequest?.abort();
   lookupRequest = request;
-  lookupButton.disabled = true;
+  const button = fromImport ? importSubmit : lookupButton;
+  button.disabled = true;
   feedback.textContent = 'Looking up catalogue details…';
   try {
-    const query = new URLSearchParams({ type: section, id: normalizedId() });
-    const response = await fetch('./api/lookup?' + query, { signal: request.signal });
-    const item = await response.json();
-    if (!response.ok) throw Error(item.error);
+    const item = fromImport && !hasLocalCatalogue
+      ? await hostedBrickLinkLookup(code, request.signal)
+      : await lookupCatalogue(code, request.signal);
     if (request.signal.aborted) return;
+    if (fromImport) {
+      priceRequest?.abort();
+      idInput.value = code;
+      field('group').value = '';
+      field('price').value = '';
+      draftThemeInfo = undefined;
+      draftPriceInfo = undefined;
+      if (typeof item.image === 'string' && item.image.startsWith('https://')) importPreview.src = item.image;
+      else importPreview.removeAttribute('src');
+      importPreview.hidden = !importPreview.hasAttribute('src');
+      setImportEntry(false);
+      importButton.focus();
+    }
     if (!editing) field('name').value = item.name;
     if (item.group && (section === 'minifigs' || !field('group').value)) {
       field('group').value = item.group;
       if (section === 'minifigs') draftThemeInfo = { source: 'bricklink', retrievedAt: new Date().toISOString() };
     }
-    if (!field('price').value && item.price != null) field('price').value = item.price;
+    if (!field('price').value && item.price != null) {
+      field('price').value = Number(item.price).toFixed(2);
+      if (fromImport && !hasLocalCatalogue) {
+        draftPriceInfo = { condition: 'new', retrievedAt: item.retrievedAt };
+      }
+    }
     if (!editing) draftImage = item.image || '';
     feedback.textContent = section === 'minifigs' && !item.group
       ? 'BrickLink theme unavailable. You can enter it manually.'
       : 'Details found. Review them and save when ready.';
-    if (section === 'minifigs' && !editing) refreshPrice();
+    if (section === 'minifigs' && !editing && hasLocalCatalogue) refreshPrice();
   } catch (error) {
     if (!request.signal.aborted) feedback.textContent = error.message || 'Lookup failed. Enter the name manually.';
   } finally {
-    if (lookupRequest === request) lookupButton.disabled = false;
+    button.disabled = false;
   }
 }
 
@@ -419,6 +505,21 @@ async function refreshPrice() {
 }
 
 $('#refresh-price').addEventListener('click', refreshPrice);
+importButton.addEventListener('click', () => {
+  setImportEntry(true);
+  importCode.focus();
+});
+importSubmit.addEventListener('click', () => lookup({ fromImport: true }));
+importCode.addEventListener('input', () => {
+  lookupRequest?.abort();
+  feedback.textContent = '';
+});
+importCode.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  if (!importSubmit.disabled) importSubmit.click();
+});
+importPreview.addEventListener('error', () => { importPreview.hidden = true; });
 field('group').addEventListener('input', () => { draftThemeInfo = undefined; });
 idInput.addEventListener('input', () => {
   lookupRequest?.abort();
@@ -430,6 +531,7 @@ idInput.addEventListener('input', () => {
     field('price').value = '';
   }
   draftImage = '';
+  importPreview.hidden = true;
   feedback.textContent = '';
 });
 idInput.addEventListener('keydown', event => {
@@ -438,8 +540,16 @@ idInput.addEventListener('keydown', event => {
     lookup();
   }
 });
-lookupButton.addEventListener('click', lookup);
-$('#cancel').addEventListener('click', () => editor.close());
+lookupButton.addEventListener('click', () => lookup());
+$('#cancel').addEventListener('click', () => {
+  if (!importEntry.hidden) {
+    lookupRequest?.abort();
+    setImportEntry(false);
+    importButton.focus();
+  } else {
+    editor.close();
+  }
+});
 $('#close-detail').addEventListener('click', () => detail.close());
 editor.addEventListener('close', () => {
   lookupRequest?.abort();
