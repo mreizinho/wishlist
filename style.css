@@ -135,7 +135,7 @@ h2, h3, p { margin: 0; }
 .add-figure { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: var(--accent); color: #fff; }
 .add-figure:focus-visible { background: color-mix(in srgb, var(--ink) 15%, var(--accent)); }
 .toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 16px; }
-.toolbar > .select-control { flex: 0 1 145px; }
+.toolbar > :is(.select-control, .sort-control) { flex: 0 1 145px; }
 .toolbar > * { min-width: 0; }
 .select-control { position: relative; display: flex; align-items: center; }
 .select-control select {
@@ -144,8 +144,34 @@ h2, h3, p { margin: 0; }
 }
 .select-control .material-symbols-rounded { position: absolute; pointer-events: none; font-size: 20px; }
 .select-arrow { right: 12px; }
-.sort-icon { left: 9px; }
-.sort-control select { padding-left: 36px; }
+.sort-control {
+  position: relative; display: flex; align-items: stretch; height: 40px;
+  border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+}
+#reverse-sort, #sort-toggle {
+  display: flex; align-items: center; min-height: 0; border: 0; background: transparent;
+  font-size: 14px; font-weight: 400;
+}
+#reverse-sort { flex: 0 0 35px; justify-content: center; padding: 0; }
+#sort-toggle { position: relative; flex: 1; min-width: 0; padding: 0 34px 0 0; text-align: left; }
+#sort-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sort-control .material-symbols-rounded { font-size: 20px; }
+#sort-toggle .select-arrow { position: absolute; right: 12px; pointer-events: none; }
+.sort-control:has(> button:focus-visible) { border-color: var(--accent); }
+#reverse-sort:is(:hover, :focus-visible), #sort-toggle:focus-visible { color: var(--accent); }
+.sort-menu {
+  position: absolute; z-index: 20; top: calc(100% + 5px); right: -1px; min-width: calc(100% + 2px);
+  padding: 5px; border: 1px solid var(--line); background: var(--paper); box-shadow: var(--shadow);
+}
+.sort-menu button {
+  display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 7px;
+  width: 100%; min-height: 0; padding: 8px 6px; border: 0; background: transparent;
+  text-align: left; white-space: nowrap; font-size: 14px; font-weight: 400;
+}
+.sort-menu button:is(:hover, :focus-visible) { background: var(--bg); }
+.sort-menu button::before { content: ''; }
+.sort-menu button[aria-checked="true"]::before { content: 'check'; font: 700 18px/1 'Material Symbols Rounded'; }
+.sort-menu hr { margin: 5px; border: 0; border-top: 1px solid var(--line); }
 .view-buttons { display: flex; flex: 0 0 80px; }
 .view-buttons button { display: grid; place-items: center; width: 40px; height: 40px; min-height: 40px; padding: 0; }
 .view-buttons button + button { border-inline-start: 0; }
@@ -332,7 +358,6 @@ label > :is(input, select, textarea) { width: 100%; display: block; margin-top: 
 @media (max-width: 440px) {
   .select-arrow { right: 5px; }
   .select-control select { padding-inline: 8px 26px; }
-  .sort-icon { display: none; }
   .header { flex-wrap: wrap; padding-block: 10px; }
   nav { order: 2; width: 100%; }
   .intro { padding-top: 25px; }

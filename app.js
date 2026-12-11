@@ -28,6 +28,9 @@ let priceRequest;
 let draftPriceInfo;
 let draftThemeInfo;
 const selectedThemes = new Set();
+const sortFields = { id: 'ID', name: 'Name', price: 'Price', date: 'Date added' };
+let sortField = 'id';
+let sortDirection = 'asc';
 const themeKey = theme => theme.trim().toLowerCase();
 
 function normalizeItem(item) {
@@ -189,11 +192,16 @@ function render() {
   const sorters = {
     id: (a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }),
     name: (a, b) => a.name.localeCompare(b.name),
-    price: (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity),
-    recent: (a, b) => (b.addedAt || 0) - (a.addedAt || 0)
+    price: (a, b) => a.price - b.price,
+    date: (a, b) => (a.addedAt || 0) - (b.addedAt || 0)
   };
-  const sorter = sorters[$('#sort').value];
-  if (sorter) visible.sort(sorter);
+  const direction = sortDirection === 'asc' ? 1 : -1;
+  visible.sort((a, b) => {
+    if (sortField === 'price' && (a.price === null || b.price === null)) {
+      return Number(a.price === null) - Number(b.price === null);
+    }
+    return direction * sorters[sortField](a, b);
+  });
   const totals = visible.reduce((result, item) => {
     if (item.price !== null && (item.type === 'minifigs' || ['wanted', 'priority', 'expensive'].includes(item.status))) {
       result.value += item.price * item.quantity;
@@ -246,6 +254,7 @@ function renderThemes(itemsInSection) {
 }
 
 function switchSection() {
+  closeSortMenu();
   section = location.hash === '#sets' ? 'sets' : 'minifigs';
   $('#items').dataset.section = section;
   const addLabel = section === 'sets' ? 'Add set' : 'Add minifig';
@@ -445,6 +454,78 @@ $('#add').addEventListener('click', () => openEditor());
 $('#search').addEventListener('input', render);
 $('#priority-filter').addEventListener('change', render);
 $('.toolbar').addEventListener('change', render);
+
+function updateSortMenu() {
+  $('#sort-label').textContent = sortFields[sortField];
+  $('#sort-toggle').setAttribute('aria-label', 'Sort items by ' + sortFields[sortField]);
+  $('#reverse-sort').setAttribute('aria-label', 'Reverse sort order, currently ' + (sortDirection === 'asc' ? 'ascending' : 'descending'));
+  for (const button of $('#sort-menu').querySelectorAll('button')) {
+    const active = button.dataset.sortField === sortField || button.dataset.sortDirection === sortDirection;
+    button.setAttribute('aria-checked', String(active));
+    button.tabIndex = -1;
+  }
+}
+
+function closeSortMenu() {
+  $('#sort-menu').hidden = true;
+  $('#sort-toggle').setAttribute('aria-expanded', 'false');
+}
+
+function applySort() {
+  try { localStorage.setItem('lego-wishlist-sort', JSON.stringify([sortField, sortDirection])); } catch { /* Sorting still applies. */ }
+  updateSortMenu();
+  closeSortMenu();
+  render();
+}
+
+function openSortMenu() {
+  $('#sort-menu').hidden = false;
+  $('#sort-toggle').setAttribute('aria-expanded', 'true');
+  $('#sort-menu').querySelector('[data-sort-field="' + sortField + '"]').focus();
+}
+
+$('#sort-toggle').addEventListener('click', () => {
+  if ($('#sort-menu').hidden) openSortMenu();
+  else closeSortMenu();
+});
+$('#sort-toggle').addEventListener('keydown', event => {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  event.preventDefault();
+  openSortMenu();
+});
+$('#reverse-sort').addEventListener('click', () => {
+  sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+  applySort();
+});
+$('#sort-menu').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  sortField = button.dataset.sortField || sortField;
+  sortDirection = button.dataset.sortDirection || sortDirection;
+  applySort();
+  $('#sort-toggle').focus();
+});
+$('#sort-menu').addEventListener('keydown', event => {
+  const buttons = [...event.currentTarget.querySelectorAll('button')];
+  const index = buttons.indexOf(document.activeElement);
+  const offsets = { ArrowDown: 1, ArrowUp: -1 };
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeSortMenu();
+    $('#sort-toggle').focus();
+  } else if (event.key === 'Home' || event.key === 'End' || Object.hasOwn(offsets, event.key)) {
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+      : (index + offsets[event.key] + buttons.length) % buttons.length;
+    buttons[next].focus();
+  }
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('.sort-control')) closeSortMenu();
+});
+$('.sort-control').addEventListener('focusout', event => {
+  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeSortMenu();
+});
 $('.view-buttons').addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
@@ -578,6 +659,12 @@ importFile.addEventListener('change', async () => {
 });
 
 $('#add').disabled = true;
+try {
+  const [field, direction] = JSON.parse(localStorage.getItem('lego-wishlist-sort') || '[]');
+  if (Object.hasOwn(sortFields, field)) sortField = field;
+  if (direction === 'desc') sortDirection = direction;
+} catch { /* Use default sort preferences. */ }
+updateSortMenu();
 try {
   setTheme(localStorage.getItem('lego-wishlist-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   setView(localStorage.getItem('lego-wishlist-view') === 'list' ? 'list' : 'grid');
