@@ -114,7 +114,7 @@ function render() {
   const groupFilter = $('#group-filter');
   const group = groupFilter.value;
   const groups = [...new Set(all.map(item => item.group).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  options(groupFilter, [['', 'All groups'], ...groups.map(name => [name, name])]);
+  options(groupFilter, [['', section === 'sets' ? 'All themes' : 'All groups'], ...groups.map(name => [name, name])]);
   groupFilter.value = groups.includes(group) ? group : '';
   const query = $('#search').value.trim().toLowerCase();
   const status = $('#status-filter').value;
@@ -147,6 +147,9 @@ function switchSection() {
   section = location.hash === '#sets' ? 'sets' : 'minifigs';
   $('#heading').textContent = sectionNames[section];
   $('#add-label').textContent = section === 'sets' ? 'Add set' : 'Add minifig';
+  const fieldLabel = section === 'sets' ? 'theme' : 'group';
+  $('#group-filter').setAttribute('aria-label', 'Filter by ' + fieldLabel);
+  $('#search').placeholder = 'Search by name, ID, or ' + fieldLabel;
   for (const link of document.querySelectorAll('[data-section]')) {
     if (link.dataset.section === section) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -169,6 +172,7 @@ function openEditor(item = null) {
   if (!item && !hasLocalCatalogue) feedback.textContent = 'Enter the catalogue ID and name to add this item.';
   $('#remove').hidden = !item;
   const isSet = section === 'sets';
+  $('#group-label').textContent = isSet ? 'Theme' : 'Group';
   $('#editor-title').textContent = (item ? 'Edit ' : 'Add ') + (isSet ? 'set' : 'minifig');
   $('#id-label').textContent = isSet ? 'LEGO set ID' : 'BrickLink ID';
   idInput.placeholder = isSet ? 'e.g. 10300' : 'e.g. sw0971';
