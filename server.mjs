@@ -29,6 +29,7 @@ const files = {
   '/': ['index.html', 'text/html'],
   '/app.js': ['app.js', 'text/javascript'],
   '/style.css': ['style.css', 'text/css'],
+  '/recent-minifigs.json': ['recent-minifigs.json', 'application/json'],
   '/figure.svg': ['figure.svg', 'image/svg+xml']
 };
 const credentials = {

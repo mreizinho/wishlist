@@ -27,6 +27,10 @@ const importEntry = $('#bricklink-entry');
 const importCode = $('#bricklink-code');
 const importSubmit = $('#fetch-bricklink');
 const importPreview = $('#bricklink-preview');
+const recentMinifigs = $('#recent-minifigs');
+const editorFields = $('#editor-fields');
+const recentList = $('#recent-list');
+let recentCatalogue;
 const feedback = $('#feedback');
 let section = 'minifigs';
 let items = [];
@@ -333,6 +337,8 @@ function openEditor(item = null) {
   idInput.readOnly = Boolean(item);
   const isSet = section === 'sets';
   const showImport = !item && !isSet;
+  recentMinifigs.hidden = !showImport;
+  editorFields.hidden = showImport;
   $('#bricklink-import').hidden = !showImport;
   setImportEntry(false);
   importCode.value = '';
@@ -340,7 +346,7 @@ function openEditor(item = null) {
   importPreview.removeAttribute('src');
   lookupButton.hidden = !hasLocalCatalogue || showImport || (Boolean(item) && isSet);
   lookupButton.textContent = item ? 'Get BrickLink theme' : 'Get details';
-  if (!item && !hasLocalCatalogue) feedback.textContent = 'Enter the catalogue ID and name to add this item.';
+  if (!item && !hasLocalCatalogue && !showImport) feedback.textContent = 'Enter the catalogue ID and name to add this item.';
   $('#remove').hidden = !item;
   $('#status-field').hidden = !isSet;
   $('#priority-field').hidden = isSet;
@@ -356,9 +362,85 @@ function openEditor(item = null) {
   field('status').value = values.status ?? 'wanted';
   field('priority').checked = Boolean(item?.priority);
   editor.showModal();
+  if (showImport) showRecentMinifigs();
   (item ? field('name') : showImport ? importButton : idInput).focus();
   if (item && !isSet && hasLocalCatalogue && item.price === null) refreshPrice();
 }
+
+function updateRecentSelection() {
+  const count = recentList.querySelectorAll('input:checked').length;
+  const add = $('#add-recent');
+  add.disabled = !count;
+  add.textContent = count ? 'Add selected (' + count + ')' : 'Add selected';
+}
+
+async function showRecentMinifigs() {
+  recentList.replaceChildren();
+  updateRecentSelection();
+  $('#recent-source').textContent = 'Loading recent minifigs…';
+  try {
+    recentCatalogue ||= fetch('./recent-minifigs.json', { cache: 'no-cache' })
+      .then(response => {
+        if (!response.ok) throw Error('Catalogue unavailable');
+        return response.json();
+      });
+    const catalogue = await recentCatalogue;
+    if (!editor.open || recentMinifigs.hidden) return;
+    const existing = new Set(items.filter(item => item.type === 'minifigs').map(item => item.id));
+    const sourceLink = node('a', '', 'BrickLink Newest Items');
+    sourceLink.href = 'https://www.bricklink.com/catalogList.asp?catType=M&pg=1&sortAsc=D&sortBy=D&v=2';
+    sourceLink.target = '_blank';
+    sourceLink.rel = 'noopener noreferrer';
+    $('#recent-source').replaceChildren('Checked ' + catalogue.checkedOn + ' · ', sourceLink);
+    recentList.replaceChildren(...catalogue.items.map(entry => {
+      const item = { ...entry, type: 'minifigs' };
+      const row = node('label', 'recent-row');
+      const checkbox = node('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = item.id;
+      checkbox.disabled = existing.has(item.id);
+      const description = node('span', 'recent-description');
+      description.append(node('strong', '', decodeBrickLinkName(item.name)),
+        node('span', 'card-meta', [item.id, item.group, checkbox.disabled ? 'Already added' : ''].filter(Boolean).join(' · ')));
+      row.append(checkbox, itemPhoto(item), description);
+      return row;
+    }));
+  } catch {
+    recentCatalogue = undefined;
+    if (editor.open && !recentMinifigs.hidden) $('#recent-source').textContent = 'Recent catalogue unavailable. Use the import pill or enter an ID manually.';
+  }
+}
+
+function decodeBrickLinkName(name) {
+  const decoder = document.createElement('textarea');
+  decoder.innerHTML = name;
+  return decoder.value;
+}
+
+recentList.addEventListener('change', updateRecentSelection);
+$('#manual-entry').addEventListener('click', () => {
+  recentMinifigs.hidden = true;
+  editorFields.hidden = false;
+  idInput.focus();
+});
+$('#add-recent').addEventListener('click', async () => {
+  const selected = new Set([...recentList.querySelectorAll('input:checked')].map(input => input.value));
+  if (!selected.size || !recentCatalogue) return;
+  const catalogue = await recentCatalogue;
+  const existing = new Set(items.filter(item => item.type === 'minifigs').map(item => item.id));
+  const added = catalogue.items.filter(item => selected.has(item.id) && !existing.has(item.id)).map(item => ({
+    type: 'minifigs', id: item.id, name: decodeBrickLinkName(item.name), group: item.group, image: item.image,
+    collectionState: 'wishlist', priority: false, quantity: 1, notes: '', price: null, addedAt: Date.now()
+  }));
+  try {
+    persist([...added, ...items]);
+    editor.close();
+    render();
+    $('#notice').textContent = added.length + (added.length === 1 ? ' minifig added.' : ' minifigs added.');
+  } catch {
+    feedback.textContent = 'Your browser could not save the wishlist.';
+  }
+});
 
 function normalizedId() {
   const id = idInput.value.trim().toLowerCase();
@@ -452,17 +534,13 @@ async function lookup({ fromImport = false } = {}) {
       if (typeof item.image === 'string' && item.image.startsWith('https://')) importPreview.src = item.image;
       else importPreview.removeAttribute('src');
       importPreview.hidden = !importPreview.hasAttribute('src');
+      recentMinifigs.hidden = true;
+      editorFields.hidden = false;
       setImportEntry(false);
       importButton.focus();
     }
     if (!editing) {
-      if (section === 'minifigs') {
-        const decoder = document.createElement('textarea');
-        decoder.innerHTML = item.name;
-        field('name').value = decoder.value;
-      } else {
-        field('name').value = item.name;
-      }
+      field('name').value = section === 'minifigs' ? decodeBrickLinkName(item.name) : item.name;
     }
     if (item.group && (section === 'minifigs' || !field('group').value)) {
       field('group').value = item.group;
@@ -567,6 +645,7 @@ editor.addEventListener('close', () => {
 
 form.addEventListener('submit', event => {
   event.preventDefault();
+  if (editorFields.hidden) return;
   if (!validateId()) return;
   const id = normalizedId();
   const name = field('name').value.trim();
