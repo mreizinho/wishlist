@@ -16,6 +16,10 @@ const patterns = {
 const form = $('#form');
 const editor = $('#editor');
 const detail = $('#detail');
+const masthead = $('.masthead');
+const updateHeaderShadow = () => masthead.classList.toggle('is-scrolled', window.scrollY > 0);
+window.addEventListener('scroll', updateHeaderShadow, { passive: true });
+updateHeaderShadow();
 const idInput = $('#catalogue-id');
 const lookupButton = $('#lookup');
 const feedback = $('#feedback');
