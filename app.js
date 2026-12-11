@@ -62,6 +62,13 @@ function setTheme(theme) {
   $('#theme').setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
 }
 
+function setView(view) {
+  $('#items').dataset.view = view;
+  for (const button of document.querySelectorAll('.view-buttons button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  }
+}
+
 function persist(next) {
   localStorage.setItem(storageKey, JSON.stringify(next));
   items = next;
@@ -437,6 +444,12 @@ $('#add').addEventListener('click', () => openEditor());
 $('#search').addEventListener('input', render);
 $('#priority-filter').addEventListener('change', render);
 $('.toolbar').addEventListener('change', render);
+$('.view-buttons').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  setView(button.dataset.view);
+  try { localStorage.setItem('lego-wishlist-view', button.dataset.view); } catch { /* The view still applies. */ }
+});
 window.addEventListener('hashchange', () => {
   if (editor.open) editor.close();
   if (detail.open) detail.close();
@@ -566,6 +579,7 @@ importFile.addEventListener('change', async () => {
 $('#add').disabled = true;
 try {
   setTheme(localStorage.getItem('lego-wishlist-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  setView(localStorage.getItem('lego-wishlist-view') === 'list' ? 'list' : 'grid');
   const saved = localStorage.getItem(storageKey);
   if (saved !== null) {
     items = JSON.parse(saved);

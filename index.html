@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;700&amp;family=DM+Mono:wght@400;500&amp;family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&amp;display=block" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=22">
-  <script type="module" src="./app.js?v=14"></script>
+  <link rel="stylesheet" href="./style.css?v=23">
+  <script type="module" src="./app.js?v=15"></script>
 </head>
 <body>
   <header class="masthead">
@@ -40,12 +40,16 @@
       <div class="select-control sort-control">
         <span class="material-symbols-rounded sort-icon" aria-hidden="true">swap_vert</span>
         <select id="sort" aria-label="Sort items">
-          <option value="original">Wishlist order</option>
+          <option value="original">Wishlist</option>
           <option value="name">Name A–Z</option>
           <option value="price">Price low to high</option>
           <option value="recent">Newest first</option>
         </select>
         <span class="material-symbols-rounded select-arrow" aria-hidden="true">expand_more</span>
+      </div>
+      <div class="view-buttons" role="group" aria-label="Catalogue view">
+        <button type="button" data-view="grid" aria-label="Thumbnail view" title="Thumbnail view" aria-pressed="true"><span class="material-symbols-rounded" aria-hidden="true">grid_view</span></button>
+        <button type="button" data-view="list" aria-label="List view" title="List view" aria-pressed="false"><span class="material-symbols-rounded" aria-hidden="true">format_list_bulleted</span></button>
       </div>
     </div>
     <p id="notice" role="status"></p>
