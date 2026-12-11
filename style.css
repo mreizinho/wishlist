@@ -160,6 +160,43 @@ h2, h3, p { margin: 0; }
 #notice:not(:empty) { margin-bottom: 14px; }
 dialog { width: min(94vw, 510px); max-height: 92dvh; padding: 22px; border: 1px solid var(--line); border-radius: 0; background: var(--paper); color: var(--ink); }
 dialog::backdrop { background: #1617129c; }
+.dialog-close {
+  width: 38px; height: 38px; min-height: 38px; flex: 0 0 38px;
+  padding: 0; border-radius: 50%; background: var(--photo);
+}
+#detail {
+  width: min(840px, calc(100vw - 32px)); max-width: none; padding: 0; border: 0;
+  box-shadow: 0 25px 65px #0004;
+}
+#close-detail { position: absolute; top: 12px; right: 14px; z-index: 1; }
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.detail-photo {
+  position: relative; display: grid; place-items: center; min-height: 360px;
+  aspect-ratio: 1; background: #fff;
+}
+.detail-photo img { position: absolute; inset: 9%; width: 82%; height: 82%; object-fit: contain; }
+.detail-photo img.fallback { inset: 25%; width: 50%; height: 50%; opacity: .5; }
+.detail-id { position: absolute; right: 18px; bottom: 18px; color: #70716d; font-size: 13px; }
+.detail-copy { display: flex; flex-direction: column; min-width: 0; padding: 36px 38px 18px; }
+.detail-copy h2 {
+  padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-right: 12px;
+  font-size: clamp(24px, 4vw, 38px); line-height: 1.05; overflow-wrap: anywhere;
+}
+#detail-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+#detail-fields dt { color: var(--muted); font-size: 13px; }
+#detail-fields dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+#detail-notes { margin-bottom: 16px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.detail-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; }
+.detail-link {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px;
+  background: var(--photo); border: 1px solid var(--line); font-weight: 600; text-decoration: none;
+}
+@media (max-width: 600px) {
+  .detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .detail-photo { min-height: 0; max-height: 44dvh; }
+  .detail-copy { padding: 22px 18px 18px; }
+  .detail-copy h2 { margin-right: 0; }
+}
 .dialog-header, .dialog-actions, .lookup { display: flex; align-items: center; gap: 8px; }
 .dialog-header { justify-content: space-between; margin-bottom: 13px; }
 .dialog-actions { justify-content: space-between; margin-top: 16px; }

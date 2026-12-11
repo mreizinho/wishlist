@@ -12,6 +12,7 @@ const patterns = {
 };
 const form = $('#form');
 const editor = $('#editor');
+const detail = $('#detail');
 const idInput = $('#catalogue-id');
 const lookupButton = $('#lookup');
 const feedback = $('#feedback');
@@ -50,14 +51,8 @@ function persist(next) {
   items = next;
 }
 
-function card(item) {
-  const result = node('article', 'card');
-  const imageButton = node('button', 'image-button');
-  imageButton.type = 'button';
-  imageButton.setAttribute('aria-label', 'View and edit ' + item.name);
-  imageButton.addEventListener('click', () => openEditor(item));
-  const imageWrap = node('div', 'image-wrap');
-  const link = node('a', 'card-action');
+function catalogueLink(item, className) {
+  const link = node('a', className);
   const code = encodeURIComponent(item.id);
   const isSet = item.type === 'sets';
   const setNumber = item.id.includes('-') ? code : code + '-1';
@@ -67,19 +62,63 @@ function card(item) {
   link.setAttribute('aria-label', 'Open ' + item.name + ' in ' + (isSet ? 'Brickset' : 'BrickLink'));
   link.title = isSet ? 'Open on Brickset' : 'Open on BrickLink';
   link.append(icon('open_in_new'));
+  return link;
+}
+
+function itemPhoto(item, expanded = false) {
+  const code = encodeURIComponent(item.id);
+  const setNumber = item.id.includes('-') ? code : code + '-1';
   const img = node('img');
-  img.alt = '';
-  img.loading = 'lazy';
+  img.alt = expanded ? item.name : '';
+  if (!expanded) img.loading = 'lazy';
   img.decoding = 'async';
   img.referrerPolicy = 'no-referrer';
   img.addEventListener('error', () => {
     img.src = './figure.svg';
     img.classList.add('fallback');
   }, { once: true });
-  img.src = item.image?.startsWith('https://') ? item.image : isSet
+  img.src = item.image?.startsWith('https://') ? item.image : item.type === 'sets'
     ? 'https://images.brickset.com/sets/images/' + setNumber + '.jpg'
     : 'https://img.bricklink.com/ItemImage/MN/0/' + code + '.png';
-  imageWrap.append(img);
+  return img;
+}
+
+function openDetail(item) {
+  const isSet = item.type === 'sets';
+  $('#detail-title').textContent = item.name;
+  $('#detail-photo').replaceChildren(itemPhoto(item, true), node('span', 'detail-id', item.id));
+  const fields = [
+    ['Status', statuses[item.status]],
+    [isSet ? 'Theme' : 'Group', item.group],
+    ['Unit price', item.price === null ? '' : currency.format(item.price)],
+    ['Quantity', item.quantity]
+  ];
+  $('#detail-fields').replaceChildren(...fields.filter(([, value]) => value !== '').map(([label, value]) => {
+    const row = node('div');
+    row.append(node('dt', '', label), node('dd', '', value));
+    return row;
+  }));
+  $('#detail-notes').hidden = !item.notes;
+  $('#detail-notes').textContent = item.notes;
+  const link = catalogueLink(item, 'detail-link');
+  link.append(isSet ? 'Open on Brickset' : 'Open on BrickLink');
+  $('#detail-catalogue').replaceChildren(link);
+  $('#edit-detail').onclick = () => {
+    detail.close();
+    openEditor(item);
+  };
+  detail.showModal();
+}
+
+function card(item) {
+  const result = node('article', 'card');
+  const imageButton = node('button', 'image-button');
+  imageButton.type = 'button';
+  imageButton.setAttribute('aria-label', 'View details for ' + item.name);
+  imageButton.addEventListener('click', () => openDetail(item));
+  const imageWrap = node('div', 'image-wrap');
+  const link = catalogueLink(item, 'card-action');
+  imageWrap.append(itemPhoto(item));
   const body = node('div', 'card-body');
   const badge = node('span', 'condition-overlay', statuses[item.status]);
   badge.dataset.status = item.status;
@@ -233,6 +272,7 @@ idInput.addEventListener('keydown', event => {
 });
 lookupButton.addEventListener('click', lookup);
 $('#cancel').addEventListener('click', () => editor.close());
+$('#close-detail').addEventListener('click', () => detail.close());
 editor.addEventListener('close', () => {
   lookupRequest?.abort();
   lookupButton.disabled = false;
@@ -285,6 +325,7 @@ $('#search').addEventListener('input', render);
 $('.toolbar').addEventListener('change', render);
 window.addEventListener('hashchange', () => {
   if (editor.open) editor.close();
+  if (detail.open) detail.close();
   $('#notice').textContent = '';
   switchSection();
 });
