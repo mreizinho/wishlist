@@ -346,7 +346,7 @@ function openEditor(item = null) {
   $('#priority-field').hidden = isSet;
   $('#price-label').textContent = isSet ? 'Unit price (€)' : 'BrickLink price (€)';
   field('price').readOnly = !isSet;
-  field('price').placeholder = !isSet && !hasLocalCatalogue ? 'Import a price from the local wishlist' : '';
+  field('price').placeholder = !isSet && !hasLocalCatalogue && item ? 'Import a price from the local wishlist' : '';
   $('#refresh-price').hidden = isSet || !hasLocalCatalogue;
   $('#editor-title').textContent = (item ? 'Edit ' : 'Add ') + (isSet ? 'set' : 'minifig');
   $('#id-label').textContent = isSet ? 'LEGO set ID' : 'BrickLink ID';
@@ -455,7 +455,15 @@ async function lookup({ fromImport = false } = {}) {
       setImportEntry(false);
       importButton.focus();
     }
-    if (!editing) field('name').value = item.name;
+    if (!editing) {
+      if (section === 'minifigs') {
+        const decoder = document.createElement('textarea');
+        decoder.innerHTML = item.name;
+        field('name').value = decoder.value;
+      } else {
+        field('name').value = item.name;
+      }
+    }
     if (item.group && (section === 'minifigs' || !field('group').value)) {
       field('group').value = item.group;
       if (section === 'minifigs') draftThemeInfo = { source: 'bricklink', retrievedAt: new Date().toISOString() };
