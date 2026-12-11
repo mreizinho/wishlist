@@ -120,6 +120,15 @@ h2, h3, p { margin: 0; }
 .add-figure:focus-visible { background: color-mix(in srgb, var(--ink) 15%, var(--accent)); }
 .toolbar { display: grid; grid-template-columns: repeat(3, minmax(120px, 155px)); justify-content: end; gap: 8px; margin-bottom: 16px; }
 .toolbar > * { min-width: 0; }
+.select-control { position: relative; display: flex; align-items: center; }
+.select-control select {
+  appearance: none; width: 100%; height: 40px; min-height: 40px;
+  padding: 0 34px 0 12px; font-size: 14px; cursor: pointer; text-overflow: ellipsis;
+}
+.select-control .material-symbols-rounded { position: absolute; pointer-events: none; font-size: 20px; }
+.select-arrow { right: 12px; }
+.sort-icon { left: 9px; }
+.sort-control select { padding-left: 36px; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding-bottom: 36px; }
 .grid[data-section="minifigs"] { max-width: 1048px; margin-inline-start: auto; }
 .card {
@@ -254,6 +263,9 @@ label > :is(input, select, textarea) { width: 100%; display: block; margin-top: 
   .card-meta { font-size: 12px; }
 }
 @media (max-width: 440px) {
+  .select-arrow { right: 5px; }
+  .select-control select { padding-inline: 8px 26px; }
+  .sort-icon { display: none; }
   .header { flex-wrap: wrap; padding-block: 10px; }
   nav { order: 2; width: 100%; }
   .intro { padding-top: 25px; }
