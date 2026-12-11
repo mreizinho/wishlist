@@ -467,6 +467,24 @@ function importBrickLinkPrices(prices) {
   return updated;
 }
 
+function importBrickLinkThemes(themes) {
+  if (!Array.isArray(themes) || !themes.every(row => row && typeof row.id === 'string'
+    && patterns.minifigs.test(row.id) && typeof row.theme === 'string' && row.theme.trim()
+    && row.theme.length <= 100 && Number.isFinite(Date.parse(row.retrievedAt)))) {
+    throw Error('Choose a valid BrickLink theme export.');
+  }
+  const byId = new Map(themes.map(row => [row.id, row]));
+  let updated = 0;
+  const next = items.map(item => {
+    const row = item.type === 'minifigs' && byId.get(item.id);
+    if (!row || Date.parse(row.retrievedAt) <= (Date.parse(item.themeInfo?.retrievedAt) || 0)) return item;
+    updated++;
+    return { ...item, group: row.theme.trim(), themeInfo: { source: 'bricklink', retrievedAt: row.retrievedAt } };
+  });
+  if (updated) persist(next);
+  return updated;
+}
+
 importFile.addEventListener('change', async () => {
   const file = importFile.files[0];
   if (!file) return;
@@ -479,6 +497,12 @@ importFile.addEventListener('change', async () => {
       const updated = importBrickLinkPrices(data.prices);
       render();
       message.textContent = updated + ' BrickLink prices updated.';
+      return;
+    }
+    if (data?.type === 'bricklink-themes') {
+      const updated = importBrickLinkThemes(data.themes);
+      render();
+      message.textContent = updated + ' BrickLink themes updated.';
       return;
     }
     if (!Array.isArray(data) || !data.every(item => item && Object.hasOwn(patterns, item.type)
