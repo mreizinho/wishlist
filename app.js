@@ -28,7 +28,7 @@ let priceRequest;
 let draftPriceInfo;
 let draftThemeInfo;
 const selectedThemes = new Set();
-const sortFields = { id: 'ID', name: 'Name', price: 'Price', date: 'Date added' };
+const sortFields = { id: 'ID', name: 'Name', price: 'Price', priority: 'Priority' };
 let sortField = 'id';
 let sortDirection = 'asc';
 const themeKey = theme => theme.trim().toLowerCase();
@@ -192,11 +192,15 @@ function render() {
   const sorters = {
     id: (a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }),
     name: (a, b) => a.name.localeCompare(b.name),
-    price: (a, b) => a.price - b.price,
-    date: (a, b) => (a.addedAt || 0) - (b.addedAt || 0)
+    price: (a, b) => a.price - b.price
   };
   const direction = sortDirection === 'asc' ? 1 : -1;
   visible.sort((a, b) => {
+    if (sortField === 'priority') {
+      const priorityA = a.type === 'minifigs' ? Boolean(a.priority) : a.status === 'priority';
+      const priorityB = b.type === 'minifigs' ? Boolean(b.priority) : b.status === 'priority';
+      return Number(priorityB) - Number(priorityA) || direction * sorters.id(a, b);
+    }
     if (sortField === 'price' && (a.price === null || b.price === null)) {
       return Number(a.price === null) - Number(b.price === null);
     }
