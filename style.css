@@ -62,15 +62,26 @@ nav { display: flex; gap: 5px; }
 nav a { padding: 8px 14px; color: var(--muted); font-weight: 650; text-decoration: none; }
 nav a[aria-current] { background: var(--ink); color: var(--paper); }
 #theme { margin-left: auto; min-width: 42px; padding: 4px; font-size: 22px; }
-.intro { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 20px 14px; }
+.intro { padding-block: 20px 10px; }
 h2, h3, p { margin: 0; }
 .summary { color: var(--muted); font-size: 14px; }
-.toolbar { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, minmax(120px, 155px)); gap: 8px; margin-bottom: 22px; }
-.toolbar > * { min-width: 0; }
-.search { display: flex; align-items: center; gap: 7px; padding-left: 12px; background: var(--paper); border: 1px solid var(--line); }
-.search .material-symbols-rounded { color: var(--muted); }
-.search input { width: 100%; min-width: 0; padding-left: 0; border: 0; border-radius: 0; background: transparent; }
+.search-bar { display: grid; grid-template-columns: minmax(0, 1fr) 48px; margin-bottom: 16px; }
+.search {
+  display: flex; align-items: center; gap: 9px; height: 48px; min-width: 0;
+  padding: 0 15px; background: var(--paper); border: 1px solid var(--line);
+}
+.search .material-symbols-rounded, .add-figure .material-symbols-rounded { font-size: 27px; }
+.search input { width: 100%; min-width: 0; min-height: 0; padding: 0; border: 0; background: transparent; appearance: none; }
+.search input::-webkit-search-cancel-button {
+  width: 10px; height: 10px; margin: 0; appearance: none; cursor: pointer;
+  background: linear-gradient(45deg, transparent 43%, var(--ink) 43% 57%, transparent 57%),
+    linear-gradient(-45deg, transparent 43%, var(--ink) 43% 57%, transparent 57%);
+}
 .search:has(input:focus-visible) { border-color: var(--accent); }
+.add-figure { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: var(--accent); color: #fff; }
+.add-figure:focus-visible { background: color-mix(in srgb, var(--ink) 15%, var(--accent)); }
+.toolbar { display: grid; grid-template-columns: repeat(3, minmax(120px, 155px)); justify-content: end; gap: 8px; margin-bottom: 16px; }
+.toolbar > * { min-width: 0; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding-bottom: 36px; }
 .grid[data-section="minifigs"] { max-width: 1048px; margin-inline-start: auto; }
 .card {
@@ -130,7 +141,6 @@ label > :is(input, select, textarea) { width: 100%; display: block; margin-top: 
 }
 @media (max-width: 700px) {
   .toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .search { grid-column: 1 / -1; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .card-body { padding: 11px; }
   .card h2 { font-size: 15px; }

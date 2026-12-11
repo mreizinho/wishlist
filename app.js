@@ -145,10 +145,12 @@ function render() {
 function switchSection() {
   section = location.hash === '#sets' ? 'sets' : 'minifigs';
   $('#items').dataset.section = section;
-  $('#add-label').textContent = section === 'sets' ? 'Add set' : 'Add minifig';
+  const addLabel = section === 'sets' ? 'Add set' : 'Add minifig';
+  $('#add').setAttribute('aria-label', addLabel);
+  $('#add').title = addLabel;
   const fieldLabel = section === 'sets' ? 'theme' : 'group';
   $('#group-filter').setAttribute('aria-label', 'Filter by ' + fieldLabel);
-  $('#search').placeholder = 'Search by name, ID, or ' + fieldLabel;
+  $('#search').placeholder = 'Search name, ID or ' + fieldLabel + '…';
   for (const link of document.querySelectorAll('[data-section]')) {
     if (link.dataset.section === section) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -279,7 +281,8 @@ $('#remove').addEventListener('click', () => {
 });
 
 $('#add').addEventListener('click', () => openEditor());
-for (const event of ['input', 'change']) $('.toolbar').addEventListener(event, render);
+$('#search').addEventListener('input', render);
+$('.toolbar').addEventListener('change', render);
 window.addEventListener('hashchange', () => {
   if (editor.open) editor.close();
   $('#notice').textContent = '';
