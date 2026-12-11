@@ -21,6 +21,17 @@ let items = [];
 let editing = null;
 let draftImage = '';
 let lookupRequest;
+let priceRequest;
+let draftPriceInfo;
+
+function normalizeItem(item) {
+  if (item.type !== 'minifigs') return item;
+  const { status, ...minifig } = item;
+  let group = minifig.group;
+  if (/^priorit(?:y|ário)$/i.test(group)) group = '';
+  if (!group && /^sw\d/i.test(item.id)) group = 'Star Wars';
+  return { ...minifig, group, priority: minifig.priority ?? status === 'priority' };
+}
 
 function node(tag, className = '', content = '') {
   const element = document.createElement(tag);
@@ -88,8 +99,8 @@ function openDetail(item) {
   $('#detail-title').textContent = item.name;
   $('#detail-photo').replaceChildren(itemPhoto(item, true), node('span', 'detail-id', item.id));
   const fields = [
-    ['Status', statuses[item.status]],
-    [isSet ? 'Theme' : 'Group', item.group],
+    ['Status', isSet ? statuses[item.status] : ''],
+    ['Theme', item.group],
     ['Unit price', item.price === null ? '' : currency.format(item.price)],
     ['Quantity', item.quantity]
   ];
@@ -120,9 +131,11 @@ function card(item) {
   const link = catalogueLink(item, 'card-action');
   imageWrap.append(itemPhoto(item));
   const body = node('div', 'card-body');
-  const badge = node('span', 'condition-overlay', statuses[item.status]);
-  badge.dataset.status = item.status;
-  imageButton.append(imageWrap, badge);
+  imageButton.append(imageWrap);
+  if (item.type === 'sets' || item.priority) {
+    const badge = node('span', 'condition-overlay', item.type === 'sets' ? statuses[item.status] : 'Priority');
+    imageButton.append(badge);
+  }
   const name = node('h2', '', item.name);
   name.title = item.name;
   const metadata = node('p', 'card-meta', item.group ? item.id + ' · ' + item.group : item.id);
@@ -152,7 +165,7 @@ function render() {
   const groupFilter = $('#group-filter');
   const group = groupFilter.value;
   const groups = [...new Set(all.map(item => item.group).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  options(groupFilter, [['', section === 'sets' ? 'All themes' : 'All groups'], ...groups.map(name => [name, name])]);
+  options(groupFilter, [['', 'All themes'], ...groups.map(name => [name, name])]);
   groupFilter.value = groups.includes(group) ? group : '';
   const query = $('#search').value.trim().toLowerCase();
   const status = $('#status-filter').value;
@@ -167,7 +180,7 @@ function render() {
   const sorter = sorters[$('#sort').value];
   if (sorter) visible.sort(sorter);
   const totals = visible.reduce((result, item) => {
-    if (item.price !== null && ['wanted', 'priority', 'expensive'].includes(item.status)) {
+    if (item.price !== null && (item.type === 'minifigs' || ['wanted', 'priority', 'expensive'].includes(item.status))) {
       result.value += item.price * item.quantity;
       result.count++;
     }
@@ -187,9 +200,8 @@ function switchSection() {
   const addLabel = section === 'sets' ? 'Add set' : 'Add minifig';
   $('#add').setAttribute('aria-label', addLabel);
   $('#add').title = addLabel;
-  const fieldLabel = section === 'sets' ? 'theme' : 'group';
-  $('#group-filter').setAttribute('aria-label', 'Filter by ' + fieldLabel);
-  $('#search').placeholder = 'Search name, ID or ' + fieldLabel + '…';
+  $('#status-filter').parentElement.hidden = section === 'minifigs';
+  $('#search').placeholder = 'Search name, ID or theme…';
   for (const link of document.querySelectorAll('[data-section]')) {
     if (link.dataset.section === section) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -205,6 +217,7 @@ function field(name) { return form.elements.namedItem(name); }
 function openEditor(item = null) {
   editing = item;
   draftImage = item?.image || '';
+  draftPriceInfo = item?.priceInfo;
   form.reset();
   feedback.textContent = '';
   idInput.readOnly = Boolean(item);
@@ -212,14 +225,22 @@ function openEditor(item = null) {
   if (!item && !hasLocalCatalogue) feedback.textContent = 'Enter the catalogue ID and name to add this item.';
   $('#remove').hidden = !item;
   const isSet = section === 'sets';
-  $('#group-label').textContent = isSet ? 'Theme' : 'Group';
+  $('#status-field').hidden = !isSet;
+  $('#priority-field').hidden = isSet;
+  $('#price-label').textContent = isSet ? 'Unit price (€)' : 'BrickLink price (€)';
+  field('price').readOnly = !isSet;
+  field('price').placeholder = !isSet && !hasLocalCatalogue ? 'Import a price from the local wishlist' : '';
+  $('#refresh-price').hidden = isSet || !hasLocalCatalogue;
   $('#editor-title').textContent = (item ? 'Edit ' : 'Add ') + (isSet ? 'set' : 'minifig');
   $('#id-label').textContent = isSet ? 'LEGO set ID' : 'BrickLink ID';
   idInput.placeholder = isSet ? 'e.g. 10300' : 'e.g. sw0971';
   const values = item ?? { id: '', name: '', group: '', status: 'wanted', price: '', quantity: 1, notes: '' };
-  for (const name of ['id', 'name', 'group', 'status', 'price', 'quantity', 'notes']) field(name).value = values[name] ?? '';
+  for (const name of ['id', 'name', 'group', 'price', 'quantity', 'notes']) field(name).value = values[name] ?? '';
+  field('status').value = values.status ?? 'wanted';
+  field('priority').checked = Boolean(item?.priority);
   editor.showModal();
   (item ? field('name') : idInput).focus();
+  if (item && !isSet && hasLocalCatalogue && item.price === null) refreshPrice();
 }
 
 function normalizedId() {
@@ -252,6 +273,7 @@ async function lookup() {
     if (!field('price').value && item.price != null) field('price').value = item.price;
     draftImage = item.image || '';
     feedback.textContent = 'Details found. Review them and save when ready.';
+    if (section === 'minifigs') refreshPrice();
   } catch (error) {
     if (!request.signal.aborted) feedback.textContent = error.message || 'Lookup failed. Enter the name manually.';
   } finally {
@@ -259,8 +281,40 @@ async function lookup() {
   }
 }
 
+async function refreshPrice() {
+  if (!validateId()) return;
+  priceRequest?.abort();
+  const request = new AbortController();
+  priceRequest = request;
+  const button = $('#refresh-price');
+  button.disabled = true;
+  feedback.textContent = 'Getting BrickLink price…';
+  try {
+    const query = new URLSearchParams({ id: normalizedId() });
+    const response = await fetch('./api/minifig-price?' + query, { signal: request.signal });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error);
+    if (request.signal.aborted) return;
+    draftPriceInfo = { condition: result.priceCondition, retrievedAt: result.retrievedAt };
+    field('price').value = result.averagePrice?.toFixed(2) ?? '';
+    feedback.textContent = result.averagePrice === null
+      ? 'No BrickLink sales price found.'
+      : 'BrickLink average sold price over six months (' + result.priceCondition + ', EUR).';
+  } catch (error) {
+    if (!request.signal.aborted) feedback.textContent = error.message;
+  } finally {
+    if (priceRequest === request) button.disabled = false;
+  }
+}
+
+$('#refresh-price').addEventListener('click', refreshPrice);
 idInput.addEventListener('input', () => {
   lookupRequest?.abort();
+  priceRequest?.abort();
+  if (section === 'minifigs') {
+    draftPriceInfo = undefined;
+    field('price').value = '';
+  }
   draftImage = '';
   feedback.textContent = '';
 });
@@ -275,6 +329,7 @@ $('#cancel').addEventListener('click', () => editor.close());
 $('#close-detail').addEventListener('click', () => detail.close());
 editor.addEventListener('close', () => {
   lookupRequest?.abort();
+  priceRequest?.abort();
   lookupButton.disabled = false;
 });
 
@@ -292,12 +347,15 @@ form.addEventListener('submit', event => {
     feedback.textContent = 'That ID is already on this wishlist. Edit it to change its details or quantity.';
     return;
   }
-  const item = {
+  const item = normalizeItem({
     type: section, id, name, image: draftImage, group: field('group').value.trim(),
-    status: field('status').value, price: field('price').value === '' ? null : field('price').valueAsNumber,
+    status: section === 'sets' ? field('status').value : undefined,
+    priority: section === 'minifigs' ? field('priority').checked : undefined,
+    price: field('price').value === '' ? null : field('price').valueAsNumber,
+    priceInfo: section === 'minifigs' ? draftPriceInfo : undefined,
     quantity: field('quantity').valueAsNumber, notes: field('notes').value.trim(),
     addedAt: editing ? editing.addedAt : Date.now()
-  };
+  });
   try {
     persist(editing ? items.map(old => old === editing ? item : old) : [item, ...items]);
     editor.close();
@@ -361,20 +419,31 @@ importFile.addEventListener('change', async () => {
       && typeof item.name === 'string' && item.name.trim()
       && typeof item.group === 'string' && typeof item.notes === 'string'
       && (item.image == null || typeof item.image === 'string')
-      && Object.hasOwn(statuses, item.status) && Number.isInteger(item.quantity) && item.quantity > 0
+      && (item.type === 'sets' ? Object.hasOwn(statuses, item.status)
+        : typeof item.priority === 'boolean' || Object.hasOwn(statuses, item.status))
+      && Number.isInteger(item.quantity) && item.quantity > 0
       && (item.price === null || (Number.isFinite(item.price) && item.price >= 0)))) {
       throw Error('Choose a valid LEGO Wishlist export.');
     }
     const key = item => item.type + ':' + (item.type === 'sets' ? item.id.replace(/-1$/, '') : item.id);
     const merged = new Map(items.map(item => [key(item), item]));
     const before = merged.size;
-    for (const item of data) {
-      if (!merged.has(key(item))) merged.set(key(item), item);
+    let updatedPrices = 0;
+    for (const item of data.map(normalizeItem)) {
+      const current = merged.get(key(item));
+      if (!current) {
+        merged.set(key(item), item);
+      } else if (item.type === 'minifigs' && item.price !== null
+        && ['new', 'used'].includes(item.priceInfo?.condition)
+        && Date.parse(item.priceInfo.retrievedAt) > (Date.parse(current.priceInfo?.retrievedAt) || 0)) {
+        merged.set(key(item), { ...current, price: item.price, priceInfo: item.priceInfo });
+        updatedPrices++;
+      }
     }
     persist([...merged.values()]);
     render();
     const count = merged.size - before;
-    message.textContent = count + ' items imported. Existing entries were kept.';
+    message.textContent = count + ' items imported. ' + updatedPrices + ' BrickLink prices updated.';
   } catch (error) {
     message.textContent = 'Import failed. ' + error.message;
   }
@@ -392,6 +461,7 @@ try {
     persist(await response.json());
   }
   if (!Array.isArray(items)) throw Error('Invalid saved wishlist.');
+  items = items.map(normalizeItem);
   $('#add').disabled = false;
   $('#export').disabled = false;
   $('#import').disabled = false;

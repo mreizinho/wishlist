@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { authorization } from './bricklink-auth.mjs';
+import { lookupMinifigurePrice } from './bricklink-price.mjs';
 
 for (const name of ['bricklink', 'brickset']) {
   for (const prefix of ['./', '../']) {
@@ -36,6 +37,15 @@ const credentials = {
   token: process.env.BRICKLINK_TOKEN,
   tokenSecret: process.env.BRICKLINK_TOKEN_SECRET
 };
+const prices = new Map();
+
+async function findMinifigPrice(id) {
+  const cached = prices.get(id);
+  if (cached?.expires > Date.now()) return cached.result;
+  const result = await lookupMinifigurePrice(id, credentials);
+  prices.set(id, { result, expires: Date.now() + 86400000 });
+  return result;
+}
 
 async function findMinifig(id) {
   if (!Object.values(credentials).every(Boolean)) throw Error('BrickLink credentials are required.');
@@ -77,6 +87,17 @@ export const server = createServer(async (request, response) => {
   if (!allowedHosts.has(request.headers.host) || request.method !== 'GET') return json(response, 403, { error: 'Forbidden' });
   const url = new URL(request.url, 'http://localhost');
   if (url.pathname === '/api/seed') return json(response, 200, seed);
+  if (url.pathname === '/api/minifig-price') {
+    const id = (url.searchParams.get('id') || '').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(id)) return json(response, 400, { error: 'Enter a valid BrickLink ID.' });
+    if (!Object.values(credentials).every(Boolean)) return json(response, 503, { error: 'BrickLink credentials are required.' });
+    try { return json(response, 200, await findMinifigPrice(id)); }
+    catch (error) {
+      return json(response, error.rateLimited ? 429 : 502, {
+        error: error.rateLimited ? 'BrickLink rate limit reached. Try again later.' : 'BrickLink prices are temporarily unavailable.'
+      });
+    }
+  }
   if (url.pathname === '/api/lookup') {
     const type = url.searchParams.get('type');
     let id = (url.searchParams.get('id') || '').trim().toLowerCase();

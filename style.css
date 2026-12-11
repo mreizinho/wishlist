@@ -249,6 +249,8 @@ dialog::backdrop { background: #1617129c; }
 .dialog-actions .primary { margin-left: auto; }
 form label { display: block; font-size: .85rem; font-weight: 650; margin-bottom: 9px; }
 label > :is(input, select, textarea) { width: 100%; display: block; margin-top: 4px; }
+.priority-choice { display: flex; align-items: center; gap: 8px; align-self: end; min-height: 42px; }
+.priority-choice input { width: auto; min-height: 0; margin: 0; accent-color: var(--accent); }
 .lookup input { flex: 1; min-width: 0; }
 .feedback { margin: 6px 0 10px; min-height: 1.3em; font-size: .82rem; color: var(--muted); }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 9px; }

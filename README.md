@@ -8,4 +8,6 @@ Minifigs uses BrickLink IDs. Sets uses LEGO set numbers, including an optional v
 
 The local server reads `.env.bricklink` and `.env.brickset` from this repository or the parent Collector Guide checkout. It uses the Guide's BrickLink signing helper. Set lookup matches the number and variant against the local `brickset-catalog.jsonl` snapshot, following the 0937 Inventory workflow. It tries the Brickset API for numbers absent from the snapshot. Catalogue requests and credentials stay on the local server. Hosted catalogue lookups require a server-side integration.
 
+The local Minifigs editor uses the BrickLink average sold price for the last six months in EUR. It prefers new sales and checks used sales when there are no new sales. To carry refreshed prices to GitHub Pages, save the local entries, export your wishlist, and import that export on the hosted app. Import merges newer BrickLink prices into entries with the same ID.
+
 The optional, git-ignored `wishlist-seed.json` contains the first import from the visible Minifigs and Sets tabs. A browser copies the snapshot on its first visit. Later edits live in that browser's local storage. Use the same browser profile and URL to return to the saved list. This version runs locally and has no live Google Sheets sync.

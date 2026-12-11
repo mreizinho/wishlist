@@ -13,6 +13,13 @@ if (!live) {
   globalThis.fetch = async (input, options) => {
     const url = new URL(input);
     if (url.hostname === 'api.bricklink.com') {
+      if (url.pathname.endsWith('/price')) {
+        assert.match(url.pathname, /\/MINIFIG\/col001\/price$/);
+        assert.equal(url.searchParams.get('guide_type'), 'sold');
+        assert.equal(url.searchParams.get('currency_code'), 'EUR');
+        const used = url.searchParams.get('new_or_used') === 'U';
+        return Response.json({ meta: { code: 200 }, data: { currency_code: 'EUR', total_quantity: used ? 3 : 0, avg_price: used ? '12.34' : '0' } });
+      }
       assert.match(url.pathname, /\/MINIFIG\/col001$/);
       assert.match(options.headers.Authorization, /^OAuth /);
       return Response.json({ meta: { code: 200 }, data: { name: 'Test minifig', image_url: '//img.bricklink.com/example.png' } });
@@ -38,6 +45,13 @@ test('wishlist pages, imported data, and both catalogue lookups', async () => {
     assert.ok(Array.isArray(await seed.json()));
     assert.equal((await clientFetch(origin + '/.env.bricklink')).status, 404);
     assert.equal((await clientFetch(origin + '/api/lookup?type=sets&id=nope')).status, 400);
+    const priceResponse = await clientFetch(origin + '/api/minifig-price?id=col001');
+    const price = await priceResponse.json();
+    assert.equal(priceResponse.status, 200, price.error);
+    if (!live) {
+      assert.equal(price.averagePrice, 12.34);
+      assert.equal(price.priceCondition, 'used');
+    }
     for (const [type, id, expected] of [['minifigs', 'col001', 'Test minifig'], ['sets', live ? '75192' : '99999999', 'Test set']]) {
       const response = await clientFetch(origin + '/api/lookup?' + new URLSearchParams({ type, id }));
       const item = await response.json();
