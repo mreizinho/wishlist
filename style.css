@@ -151,8 +151,10 @@ h2, h3, p { margin: 0; }
 .catalogue-layout.has-sidebar { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(0, 1048px); gap: 24px; }
 .theme-sidebar h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 10px; }
 .theme-sidebar section:not([hidden]) + section:not([hidden]) { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+#priority-filters { padding-top: 4px; }
+#priority-heading { font-size: 12px; letter-spacing: .8px; margin-bottom: 11px; }
 .priority-filter { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 14px; cursor: pointer; }
-.priority-filter input { min-height: 0; margin: 0; accent-color: var(--accent); }
+.priority-filter input { width: 16px; height: 16px; min-height: 0; margin: 0 0 0 4px; accent-color: var(--accent); }
 .priority-filter:has(input:focus-visible) { color: var(--ink); text-decoration: underline; }
 .theme-tags { display: flex; flex-wrap: wrap; gap: 6px 4px; }
 .theme-tag {
