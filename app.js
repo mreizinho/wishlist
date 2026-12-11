@@ -448,6 +448,25 @@ $('#export').addEventListener('click', () => {
 });
 const importFile = $('#import-file');
 $('#import').addEventListener('click', () => importFile.click());
+
+function importBrickLinkPrices(prices) {
+  if (!Array.isArray(prices) || !prices.every(row => row && typeof row.id === 'string'
+    && patterns.minifigs.test(row.id) && Number.isFinite(row.price) && row.price >= 0
+    && ['new', 'used'].includes(row.condition) && Number.isFinite(Date.parse(row.retrievedAt)))) {
+    throw Error('Choose a valid BrickLink price export.');
+  }
+  const byId = new Map(prices.map(row => [row.id, row]));
+  let updated = 0;
+  const next = items.map(item => {
+    const row = item.type === 'minifigs' && byId.get(item.id);
+    if (!row || Date.parse(row.retrievedAt) <= (Date.parse(item.priceInfo?.retrievedAt) || 0)) return item;
+    updated++;
+    return { ...item, price: row.price, priceInfo: { condition: row.condition, retrievedAt: row.retrievedAt } };
+  });
+  if (updated) persist(next);
+  return updated;
+}
+
 importFile.addEventListener('change', async () => {
   const file = importFile.files[0];
   if (!file) return;
@@ -456,6 +475,12 @@ importFile.addEventListener('change', async () => {
   try {
     if (file.size > 5_000_000) throw Error('Choose a wishlist export under 5 MB.');
     const data = JSON.parse(await file.text());
+    if (data?.type === 'bricklink-prices') {
+      const updated = importBrickLinkPrices(data.prices);
+      render();
+      message.textContent = updated + ' BrickLink prices updated.';
+      return;
+    }
     if (!Array.isArray(data) || !data.every(item => item && Object.hasOwn(patterns, item.type)
       && typeof item.id === 'string' && patterns[item.type].test(item.id)
       && typeof item.name === 'string' && item.name.trim()
