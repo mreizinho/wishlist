@@ -174,7 +174,9 @@ function render() {
   renderThemes(all);
   const query = $('#search').value.trim().toLowerCase();
   const status = $('#status-filter').value;
+  const priorityOnly = section === 'minifigs' && $('#priority-filter').checked;
   const visible = all.filter(item => (!selectedThemes.size || selectedThemes.has(themeKey(item.group)))
+    && (!priorityOnly || item.priority)
     && (!status || item.status === status)
     && [item.id, item.name, item.group, item.notes].some(value => value.toLowerCase().includes(query)));
   const sorters = {
@@ -228,8 +230,11 @@ function renderThemes(itemsInSection) {
   for (const button of list.children) {
     button.setAttribute('aria-pressed', String(selectedThemes.has(button.dataset.key)));
   }
-  $('#theme-sidebar').hidden = !themes.length;
-  $('#catalogue-layout').classList.toggle('has-themes', themes.length > 0);
+  const showPriority = section === 'minifigs';
+  $('#priority-filters').hidden = !showPriority;
+  $('#theme-filters').hidden = !themes.length;
+  $('#theme-sidebar').hidden = !showPriority && !themes.length;
+  $('#catalogue-layout').classList.toggle('has-sidebar', showPriority || themes.length > 0);
 }
 
 function switchSection() {
@@ -246,6 +251,7 @@ function switchSection() {
   }
   $('#search').value = '';
   selectedThemes.clear();
+  $('#priority-filter').checked = false;
   $('#status-filter').value = '';
   render();
 }
@@ -429,6 +435,7 @@ $('#remove').addEventListener('click', () => {
 
 $('#add').addEventListener('click', () => openEditor());
 $('#search').addEventListener('input', render);
+$('#priority-filter').addEventListener('change', render);
 $('.toolbar').addEventListener('change', render);
 window.addEventListener('hashchange', () => {
   if (editor.open) editor.close();

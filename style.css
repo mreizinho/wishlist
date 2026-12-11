@@ -148,8 +148,12 @@ h2, h3, p { margin: 0; }
 .sort-control select { padding-left: 36px; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding-bottom: 36px; }
 .grid[data-section="minifigs"] { max-width: 1048px; margin-inline-start: auto; }
-.catalogue-layout.has-themes { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(0, 1048px); gap: 24px; }
+.catalogue-layout.has-sidebar { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(0, 1048px); gap: 24px; }
 .theme-sidebar h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 10px; }
+.theme-sidebar section:not([hidden]) + section:not([hidden]) { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.priority-filter { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 14px; cursor: pointer; }
+.priority-filter input { min-height: 0; margin: 0; accent-color: var(--accent); }
+.priority-filter:has(input:focus-visible) { color: var(--ink); text-decoration: underline; }
 .theme-tags { display: flex; flex-wrap: wrap; gap: 6px 4px; }
 .theme-tag {
   position: relative; isolation: isolate; min-height: 26px; border: 0; border-radius: 3px;
@@ -309,7 +313,7 @@ label > :is(input, select, textarea) { width: 100%; display: block; margin-top: 
 .feedback { margin: 6px 0 10px; min-height: 1.3em; font-size: .82rem; color: var(--muted); }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 9px; }
 @media (max-width: 980px) {
-  .catalogue-layout.has-themes { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .catalogue-layout.has-sidebar { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
