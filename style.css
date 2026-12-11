@@ -8,6 +8,9 @@
   --photo: #fdfdfd;
   --accent: #ff5a35;
   --shadow: 0 12px 30px #25262410;
+  --card-hover-border: #bfc0bc;
+  --card-hover-shadow: 0 18px 38px #25262418;
+  --dialog-hover: color-mix(in srgb, var(--paper) 92%, var(--ink));
   font: 16px/1.45 Outfit, Arial, sans-serif;
 }
 :root[data-theme="dark"] {
@@ -19,6 +22,9 @@
   --line: #4c4e48;
   --photo: #383934;
   --shadow: 0 12px 30px #0005;
+  --card-hover-border: #686a63;
+  --card-hover-shadow: 0 18px 38px #0007;
+  --dialog-hover: color-mix(in srgb, var(--bg) 88%, var(--ink));
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -147,11 +153,29 @@ h2, h3, p { margin: 0; }
   border: 1px solid var(--line); border-radius: 50%; padding: 0; background: var(--paper); text-decoration: none;
 }
 .card-action .material-symbols-rounded { font-size: 17px; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) {
+  .card:hover { border-color: var(--card-hover-border); box-shadow: var(--card-hover-shadow); }
+  .card:has(.image-button:focus-visible) { border-color: var(--accent); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .card-action { transition: transform .15s ease; }
   .card-action:hover { transform: scale(1.08); }
-  .card:hover { transform: translateY(-3px); box-shadow: 0 18px 38px #25262418; }
+  .card:hover { transform: translateY(-3px); }
   .card:hover .image-wrap img { transform: scale(1.025); }
+  .card:hover .image-wrap:has(img:not(.fallback))::after {
+    content: ''; position: absolute; inset: -18% -42%; pointer-events: none;
+    background: linear-gradient(108deg, transparent 40%, #ffffff0f 46%, #ffffff52 50%, #ffffff14 54%, transparent 60%);
+    animation: photo-shimmer 2.2s ease-in-out infinite;
+  }
+  :root[data-theme="dark"] .card:hover .image-wrap::after {
+    opacity: .58;
+    background: linear-gradient(108deg, transparent 40%, #ffffff09 46%, #ffffff38 50%, #ffffff0d 54%, transparent 60%);
+  }
+}
+@keyframes photo-shimmer {
+  0% { opacity: .18; transform: translateX(-72%) skewX(-9deg); }
+  7% { opacity: .48; }
+  38%, 100% { opacity: 0; transform: translateX(72%) skewX(-9deg); }
 }
 .empty { text-align: center; padding: 45px 8px; color: var(--muted); border: 1px dashed var(--line); }
 .data-actions { border-top: 1px solid var(--line); padding-block: 15px 24px; }
@@ -190,6 +214,19 @@ dialog::backdrop { background: #1617129c; }
 .detail-link {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px;
   background: var(--photo); border: 1px solid var(--line); font-weight: 600; text-decoration: none;
+}
+.dialog-close:is(:hover, :focus-visible):not(#edit-detail) {
+  border-color: var(--ink); background: var(--ink); color: var(--paper);
+}
+.detail-link:is(:hover, :focus-visible),
+#edit-detail:is(:hover, :focus-visible),
+#editor button:not(.dialog-close, .primary):not(:disabled):is(:hover, :focus-visible) {
+  border-color: var(--line); background: var(--dialog-hover); color: var(--ink);
+}
+#editor .primary:not(:disabled):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--ink) 12%, var(--accent));
+  border-color: color-mix(in srgb, var(--ink) 12%, var(--accent));
+  color: #fff;
 }
 @media (max-width: 600px) {
   .detail-grid { grid-template-columns: minmax(0, 1fr); }
