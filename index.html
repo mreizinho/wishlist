@@ -6,18 +6,22 @@
   <meta name="color-scheme" content="light dark">
   <title>LEGO Wishlist</title>
   <link rel="icon" href="./figure.svg">
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;700&amp;family=DM+Mono:wght@400;500&amp;family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&amp;display=block" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
   <header class="masthead">
     <div class="shell header">
-      <a class="brand" href="#minifigs"><span class="logo"><img src="./figure.svg" alt=""></span> LEGO Wishlist</a>
+      <a class="brand" href="#minifigs"><img src="./figure.svg" alt=""> LEGO <strong>Wishlist</strong></a>
       <nav aria-label="Wishlist sections">
         <a href="#minifigs" data-section="minifigs">Minifigs</a>
         <a href="#sets" data-section="sets">Sets</a>
       </nav>
-      <button id="theme" type="button" aria-label="Switch to dark mode">☾</button>
+      <button id="theme" class="icon-button" type="button" aria-label="Switch to dark mode"><span class="material-symbols-rounded" aria-hidden="true">dark_mode</span></button>
     </div>
   </header>
   <main class="shell">
@@ -26,10 +30,10 @@
         <h1 id="heading">Minifigs</h1>
         <p id="summary" class="summary" aria-live="polite"></p>
       </div>
-      <button id="add" class="primary" type="button">+ Add minifig</button>
+      <button id="add" class="primary" type="button"><span class="material-symbols-rounded" aria-hidden="true">add</span><span id="add-label">Add minifig</span></button>
     </section>
     <div class="toolbar">
-      <input id="search" type="search" placeholder="Search by name, ID, or group" aria-label="Search wishlist">
+      <div class="search"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="search" type="search" placeholder="Search by name, ID, or group" aria-label="Search wishlist"></div>
       <select id="group-filter" aria-label="Filter by group"></select>
       <select id="status-filter" aria-label="Filter by status"></select>
       <select id="sort" aria-label="Sort items">
@@ -43,8 +47,8 @@
     <p id="empty" class="empty" hidden></p>
     <section id="items" class="grid" aria-label="Wishlist items"></section>
     <footer class="data-actions">
-      <button id="export" type="button" disabled>Export wishlist</button>
-      <button id="import" type="button" disabled>Import wishlist</button>
+      <button id="export" type="button" disabled><span class="material-symbols-rounded" aria-hidden="true">download</span>Export wishlist</button>
+      <button id="import" type="button" disabled><span class="material-symbols-rounded" aria-hidden="true">upload</span>Import wishlist</button>
       <input id="import-file" type="file" accept=".json,application/json" hidden>
       <p id="data-feedback" role="status"></p>
     </footer>
@@ -53,7 +57,7 @@
     <form id="form">
       <div class="dialog-header">
         <h2 id="editor-title"></h2>
-        <button id="cancel" type="button" aria-label="Close editor">×</button>
+        <button id="cancel" class="icon-button" type="button" aria-label="Close editor"><span class="material-symbols-rounded" aria-hidden="true">close</span></button>
       </div>
       <label id="id-label" for="catalogue-id"></label>
       <div class="lookup">

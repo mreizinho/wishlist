@@ -33,10 +33,16 @@ function options(select, choices) {
   select.replaceChildren(...choices.map(([value, name]) => new Option(name, value)));
 }
 
+function icon(name) {
+  const symbol = node('span', 'material-symbols-rounded', name);
+  symbol.setAttribute('aria-hidden', 'true');
+  return symbol;
+}
+
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   const dark = theme === 'dark';
-  $('#theme').textContent = dark ? '☀' : '☾';
+  $('#theme .material-symbols-rounded').textContent = dark ? 'light_mode' : 'dark_mode';
   $('#theme').setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
 }
 
@@ -47,7 +53,12 @@ function persist(next) {
 
 function card(item) {
   const result = node('article', 'card');
-  const link = node('a', 'photo');
+  const imageButton = node('button', 'image-button');
+  imageButton.type = 'button';
+  imageButton.setAttribute('aria-label', 'View and edit ' + item.name);
+  imageButton.addEventListener('click', () => openEditor(item));
+  const imageWrap = node('div', 'image-wrap');
+  const link = node('a', 'card-action');
   const code = encodeURIComponent(item.id);
   const isSet = item.type === 'sets';
   const setNumber = item.id.includes('-') ? code : code + '-1';
@@ -55,9 +66,13 @@ function card(item) {
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.setAttribute('aria-label', 'Open ' + item.name + ' in ' + (isSet ? 'Brickset' : 'BrickLink'));
+  link.title = isSet ? 'Open on Brickset' : 'Open on BrickLink';
+  link.append(icon('open_in_new'));
   const img = node('img');
   img.alt = '';
   img.loading = 'lazy';
+  img.decoding = 'async';
+  img.referrerPolicy = 'no-referrer';
   img.addEventListener('error', () => {
     img.src = './figure.svg';
     img.classList.add('fallback');
@@ -65,27 +80,32 @@ function card(item) {
   img.src = item.image?.startsWith('https://') ? item.image : isSet
     ? 'https://images.brickset.com/sets/images/' + setNumber + '.jpg'
     : 'https://img.bricklink.com/ItemImage/MN/0/' + code + '.png';
-  link.append(img);
+  imageWrap.append(img);
   const body = node('div', 'card-body');
-  const top = node('div', 'card-top');
-  const badge = node('span', 'badge', statuses[item.status]);
+  const badge = node('span', 'condition-overlay', statuses[item.status]);
   badge.dataset.status = item.status;
-  top.append(node('span', 'meta', item.id), badge);
-  body.append(top, node('h3', '', item.name));
-  if (item.group) body.append(node('p', 'meta', item.group));
-  if (item.notes) body.append(node('p', 'notes', item.notes));
-  const foot = node('div', 'card-foot');
+  imageButton.append(imageWrap, badge);
+  const name = node('h2', '', item.name);
+  name.title = item.name;
+  const metadata = node('p', 'card-meta', item.group ? item.id + ' · ' + item.group : item.id);
+  metadata.title = metadata.textContent;
+  body.append(metadata, name);
+  const foot = node('div', 'card-bottom');
   const amount = item.price === null
     ? (item.quantity > 1 ? 'Qty ' + item.quantity : '')
     : item.quantity > 1 ? currency.format(item.price) + ' × ' + item.quantity + ' = ' + currency.format(item.price * item.quantity)
       : currency.format(item.price);
-  const edit = node('button', '', 'Edit');
+  const edit = node('button', 'card-action');
   edit.type = 'button';
+  edit.title = 'Edit item';
+  edit.append(icon('edit'));
   edit.setAttribute('aria-label', 'Edit ' + item.name);
   edit.addEventListener('click', () => openEditor(item));
-  foot.append(node('span', 'amount', amount), edit);
+  const actions = node('div', 'card-actions');
+  actions.append(edit, link);
+  foot.append(node('span', 'amount', amount), actions);
   body.append(foot);
-  result.append(link, body);
+  result.append(imageButton, body);
   return result;
 }
 
@@ -126,7 +146,7 @@ function render() {
 function switchSection() {
   section = location.hash === '#sets' ? 'sets' : 'minifigs';
   $('#heading').textContent = sectionNames[section];
-  $('#add').textContent = section === 'sets' ? '+ Add set' : '+ Add minifig';
+  $('#add-label').textContent = section === 'sets' ? 'Add set' : 'Add minifig';
   for (const link of document.querySelectorAll('[data-section]')) {
     if (link.dataset.section === section) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
