@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { test } from 'node:test';
+
+const live = process.env.WISHLIST_LIVE_TEST === '1' || process.argv.includes('--live');
+const clientFetch = globalThis.fetch;
+if (!live) {
+  process.env.BRICKLINK_CONSUMER_KEY ||= 'test';
+  process.env.BRICKLINK_CONSUMER_SECRET ||= 'test';
+  process.env.BRICKLINK_TOKEN ||= 'test';
+  process.env.BRICKLINK_TOKEN_SECRET ||= 'test';
+  process.env.BRICKSET_API_KEY ||= 'test';
+  globalThis.fetch = async (input, options) => {
+    const url = new URL(input);
+    if (url.hostname === 'api.bricklink.com') {
+      assert.match(url.pathname, /\/MINIFIG\/col001$/);
+      assert.match(options.headers.Authorization, /^OAuth /);
+      return Response.json({ meta: { code: 200 }, data: { name: 'Test minifig', image_url: '//img.bricklink.com/example.png' } });
+    }
+    assert.equal(url.hostname, 'brickset.com');
+    assert.equal(JSON.parse(options.body.get('params')).setNumber, '99999999-1');
+    return Response.json({ status: 'success', sets: [
+      { number: '99999999', numberVariant: 2, name: 'Different variant' },
+      { number: '99999999', numberVariant: 1, name: 'Test set' }
+    ] });
+  };
+}
+process.env.WISHLIST_PORT = '0';
+const { server } = await import('./server.mjs');
+if (!server.listening) await once(server, 'listening');
+const origin = `http://127.0.0.1:${server.address().port}`;
+
+test('wishlist pages, imported data, and both catalogue lookups', async () => {
+  try {
+    const page = await clientFetch(origin);
+    assert.match(await page.text(), /LEGO Wishlist/);
+    const seed = await clientFetch(origin + '/api/seed');
+    assert.ok(Array.isArray(await seed.json()));
+    assert.equal((await clientFetch(origin + '/.env.bricklink')).status, 404);
+    assert.equal((await clientFetch(origin + '/api/lookup?type=sets&id=nope')).status, 400);
+    for (const [type, id, expected] of [['minifigs', 'col001', 'Test minifig'], ['sets', live ? '75192' : '99999999', 'Test set']]) {
+      const response = await clientFetch(origin + '/api/lookup?' + new URLSearchParams({ type, id }));
+      const item = await response.json();
+      assert.equal(response.status, 200, `${type} ${id}: ${item.error || response.status}`);
+      assert.equal(item.id, id);
+      if (live) assert.ok(item.name);
+      else assert.equal(item.name, expected);
+    }
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});

@@ -1,0 +1,5 @@
+wishlist-seed.json
+brickset-catalog.jsonl
+.env
+.env.*
+dist/

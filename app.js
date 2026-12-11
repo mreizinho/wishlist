@@ -1,0 +1,335 @@
+const $ = selector => document.querySelector(selector);
+const statuses = {
+  wanted: 'Wanted', priority: 'Priority', expensive: 'Too expensive',
+  acquired: 'Got it', scrapped: 'Scrapped'
+};
+const sectionNames = { minifigs: 'Minifigs', sets: 'Sets' };
+const currency = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+const storageKey = 'lego-wishlist-v1';
+const hasLocalCatalogue = ['127.0.0.1', 'localhost'].includes(location.hostname);
+const patterns = {
+  minifigs: /^[a-z0-9][a-z0-9_-]{0,39}$/,
+  sets: /^\d{1,8}(?:-\d{1,3})?$/
+};
+const form = $('#form');
+const editor = $('#editor');
+const idInput = $('#catalogue-id');
+const lookupButton = $('#lookup');
+const feedback = $('#feedback');
+let section = 'minifigs';
+let items = [];
+let editing = null;
+let draftImage = '';
+let lookupRequest;
+
+function node(tag, className = '', content = '') {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = content;
+  return element;
+}
+
+function options(select, choices) {
+  select.replaceChildren(...choices.map(([value, name]) => new Option(name, value)));
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const dark = theme === 'dark';
+  $('#theme').textContent = dark ? '☀' : '☾';
+  $('#theme').setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+}
+
+function persist(next) {
+  localStorage.setItem(storageKey, JSON.stringify(next));
+  items = next;
+}
+
+function card(item) {
+  const result = node('article', 'card');
+  const link = node('a', 'photo');
+  const code = encodeURIComponent(item.id);
+  const isSet = item.type === 'sets';
+  const setNumber = item.id.includes('-') ? code : code + '-1';
+  link.href = isSet ? 'https://brickset.com/sets/' + setNumber : 'https://www.bricklink.com/v2/catalog/catalogitem.page?M=' + code;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.setAttribute('aria-label', 'Open ' + item.name + ' in ' + (isSet ? 'Brickset' : 'BrickLink'));
+  const img = node('img');
+  img.alt = '';
+  img.loading = 'lazy';
+  img.addEventListener('error', () => {
+    img.src = './figure.svg';
+    img.classList.add('fallback');
+  }, { once: true });
+  img.src = item.image?.startsWith('https://') ? item.image : isSet
+    ? 'https://images.brickset.com/sets/images/' + setNumber + '.jpg'
+    : 'https://img.bricklink.com/ItemImage/MN/0/' + code + '.png';
+  link.append(img);
+  const body = node('div', 'card-body');
+  const top = node('div', 'card-top');
+  const badge = node('span', 'badge', statuses[item.status]);
+  badge.dataset.status = item.status;
+  top.append(node('span', 'meta', item.id), badge);
+  body.append(top, node('h3', '', item.name));
+  if (item.group) body.append(node('p', 'meta', item.group));
+  if (item.notes) body.append(node('p', 'notes', item.notes));
+  const foot = node('div', 'card-foot');
+  const amount = item.price === null
+    ? (item.quantity > 1 ? 'Qty ' + item.quantity : '')
+    : item.quantity > 1 ? currency.format(item.price) + ' × ' + item.quantity + ' = ' + currency.format(item.price * item.quantity)
+      : currency.format(item.price);
+  const edit = node('button', '', 'Edit');
+  edit.type = 'button';
+  edit.setAttribute('aria-label', 'Edit ' + item.name);
+  edit.addEventListener('click', () => openEditor(item));
+  foot.append(node('span', 'amount', amount), edit);
+  body.append(foot);
+  result.append(link, body);
+  return result;
+}
+
+function render() {
+  const all = items.filter(item => item.type === section);
+  const groupFilter = $('#group-filter');
+  const group = groupFilter.value;
+  const groups = [...new Set(all.map(item => item.group).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  options(groupFilter, [['', 'All groups'], ...groups.map(name => [name, name])]);
+  groupFilter.value = groups.includes(group) ? group : '';
+  const query = $('#search').value.trim().toLowerCase();
+  const status = $('#status-filter').value;
+  const visible = all.filter(item => (!groupFilter.value || item.group === groupFilter.value)
+    && (!status || item.status === status)
+    && [item.id, item.name, item.group, item.notes].some(value => value.toLowerCase().includes(query)));
+  const sorters = {
+    name: (a, b) => a.name.localeCompare(b.name),
+    price: (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity),
+    recent: (a, b) => (b.addedAt || 0) - (a.addedAt || 0)
+  };
+  const sorter = sorters[$('#sort').value];
+  if (sorter) visible.sort(sorter);
+  const totals = visible.reduce((result, item) => {
+    if (item.price !== null && ['wanted', 'priority', 'expensive'].includes(item.status)) {
+      result.value += item.price * item.quantity;
+      result.count++;
+    }
+    return result;
+  }, { value: 0, count: 0 });
+  const count = visible.length === all.length ? String(all.length) : visible.length + ' of ' + all.length;
+  $('#summary').textContent = count + (all.length === 1 ? ' item' : ' items')
+    + (totals.count ? ' · ' + currency.format(totals.value) + ' still wanted' : '');
+  $('#items').replaceChildren(...visible.map(card));
+  $('#empty').hidden = visible.length !== 0;
+  $('#empty').textContent = all.length ? 'No items match these filters.' : 'Add your first ' + (section === 'sets' ? 'set' : 'minifig') + '.';
+}
+
+function switchSection() {
+  section = location.hash === '#sets' ? 'sets' : 'minifigs';
+  $('#heading').textContent = sectionNames[section];
+  $('#add').textContent = section === 'sets' ? '+ Add set' : '+ Add minifig';
+  for (const link of document.querySelectorAll('[data-section]')) {
+    if (link.dataset.section === section) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  $('#search').value = '';
+  $('#group-filter').value = '';
+  $('#status-filter').value = '';
+  render();
+}
+
+function field(name) { return form.elements.namedItem(name); }
+
+function openEditor(item = null) {
+  editing = item;
+  draftImage = item?.image || '';
+  form.reset();
+  feedback.textContent = '';
+  idInput.readOnly = Boolean(item);
+  lookupButton.hidden = Boolean(item) || !hasLocalCatalogue;
+  if (!item && !hasLocalCatalogue) feedback.textContent = 'Enter the catalogue ID and name to add this item.';
+  $('#remove').hidden = !item;
+  const isSet = section === 'sets';
+  $('#editor-title').textContent = (item ? 'Edit ' : 'Add ') + (isSet ? 'set' : 'minifig');
+  $('#id-label').textContent = isSet ? 'LEGO set ID' : 'BrickLink ID';
+  idInput.placeholder = isSet ? 'e.g. 10300' : 'e.g. sw0971';
+  const values = item ?? { id: '', name: '', group: '', status: 'wanted', price: '', quantity: 1, notes: '' };
+  for (const name of ['id', 'name', 'group', 'status', 'price', 'quantity', 'notes']) field(name).value = values[name] ?? '';
+  editor.showModal();
+  (item ? field('name') : idInput).focus();
+}
+
+function normalizedId() {
+  const id = idInput.value.trim().toLowerCase();
+  return section === 'sets' ? id.replace(/-1$/, '') : id;
+}
+
+function validateId() {
+  if (patterns[section].test(normalizedId())) return true;
+  feedback.textContent = 'Enter a valid ' + (section === 'sets' ? 'LEGO set ID.' : 'BrickLink ID.');
+  idInput.focus();
+  return false;
+}
+
+async function lookup() {
+  if (!validateId()) return;
+  const request = new AbortController();
+  lookupRequest?.abort();
+  lookupRequest = request;
+  lookupButton.disabled = true;
+  feedback.textContent = 'Looking up catalogue details…';
+  try {
+    const query = new URLSearchParams({ type: section, id: normalizedId() });
+    const response = await fetch('./api/lookup?' + query, { signal: request.signal });
+    const item = await response.json();
+    if (!response.ok) throw Error(item.error);
+    if (request.signal.aborted) return;
+    field('name').value = item.name;
+    if (!field('group').value && item.group) field('group').value = item.group;
+    if (!field('price').value && item.price != null) field('price').value = item.price;
+    draftImage = item.image || '';
+    feedback.textContent = 'Details found. Review them and save when ready.';
+  } catch (error) {
+    if (!request.signal.aborted) feedback.textContent = error.message || 'Lookup failed. Enter the name manually.';
+  } finally {
+    if (lookupRequest === request) lookupButton.disabled = false;
+  }
+}
+
+idInput.addEventListener('input', () => {
+  lookupRequest?.abort();
+  draftImage = '';
+  feedback.textContent = '';
+});
+idInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing && !editing && hasLocalCatalogue) {
+    event.preventDefault();
+    lookup();
+  }
+});
+lookupButton.addEventListener('click', lookup);
+$('#cancel').addEventListener('click', () => editor.close());
+editor.addEventListener('close', () => {
+  lookupRequest?.abort();
+  lookupButton.disabled = false;
+});
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (!validateId()) return;
+  const id = normalizedId();
+  const name = field('name').value.trim();
+  if (!name) {
+    feedback.textContent = 'Enter a name.';
+    field('name').focus();
+    return;
+  }
+  if (!editing && items.some(item => item.type === section && item.id === id)) {
+    feedback.textContent = 'That ID is already on this wishlist. Edit it to change its details or quantity.';
+    return;
+  }
+  const item = {
+    type: section, id, name, image: draftImage, group: field('group').value.trim(),
+    status: field('status').value, price: field('price').value === '' ? null : field('price').valueAsNumber,
+    quantity: field('quantity').valueAsNumber, notes: field('notes').value.trim(),
+    addedAt: editing ? editing.addedAt : Date.now()
+  };
+  try {
+    persist(editing ? items.map(old => old === editing ? item : old) : [item, ...items]);
+    editor.close();
+    render();
+    $('#notice').textContent = item.name + ' saved.';
+  } catch {
+    feedback.textContent = 'Your browser could not save the wishlist.';
+  }
+});
+
+$('#remove').addEventListener('click', () => {
+  if (!editing || !confirm('Remove ' + editing.name + ' from your wishlist?')) return;
+  try {
+    persist(items.filter(item => item !== editing));
+    editor.close();
+    render();
+    $('#notice').textContent = editing.name + ' removed.';
+  } catch {
+    feedback.textContent = 'Your browser could not save the wishlist.';
+  }
+});
+
+$('#add').addEventListener('click', () => openEditor());
+for (const event of ['input', 'change']) $('.toolbar').addEventListener(event, render);
+window.addEventListener('hashchange', () => {
+  if (editor.open) editor.close();
+  $('#notice').textContent = '';
+  switchSection();
+});
+$('#theme').addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(theme);
+  try { localStorage.setItem('lego-wishlist-theme', theme); } catch { /* Theme still applies for this visit. */ }
+});
+options($('#status-filter'), [['', 'All statuses'], ...Object.entries(statuses)]);
+options($('#edit-status'), Object.entries(statuses));
+
+$('#export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'lego-wishlist.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+const importFile = $('#import-file');
+$('#import').addEventListener('click', () => importFile.click());
+importFile.addEventListener('change', async () => {
+  const file = importFile.files[0];
+  if (!file) return;
+  importFile.value = '';
+  const message = $('#data-feedback');
+  try {
+    if (file.size > 5_000_000) throw Error('Choose a wishlist export under 5 MB.');
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data) || !data.every(item => item && Object.hasOwn(patterns, item.type)
+      && typeof item.id === 'string' && patterns[item.type].test(item.id)
+      && typeof item.name === 'string' && item.name.trim()
+      && typeof item.group === 'string' && typeof item.notes === 'string'
+      && (item.image == null || typeof item.image === 'string')
+      && Object.hasOwn(statuses, item.status) && Number.isInteger(item.quantity) && item.quantity > 0
+      && (item.price === null || (Number.isFinite(item.price) && item.price >= 0)))) {
+      throw Error('Choose a valid LEGO Wishlist export.');
+    }
+    const key = item => item.type + ':' + (item.type === 'sets' ? item.id.replace(/-1$/, '') : item.id);
+    const merged = new Map(items.map(item => [key(item), item]));
+    const before = merged.size;
+    for (const item of data) {
+      if (!merged.has(key(item))) merged.set(key(item), item);
+    }
+    persist([...merged.values()]);
+    render();
+    const count = merged.size - before;
+    message.textContent = count + ' items imported. Existing entries were kept.';
+  } catch (error) {
+    message.textContent = 'Import failed. ' + error.message;
+  }
+});
+
+$('#add').disabled = true;
+try {
+  setTheme(localStorage.getItem('lego-wishlist-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  const saved = localStorage.getItem(storageKey);
+  if (saved !== null) {
+    items = JSON.parse(saved);
+  } else if (hasLocalCatalogue) {
+    const response = await fetch('./api/seed');
+    if (!response.ok) throw Error('Could not load the wishlist.');
+    persist(await response.json());
+  }
+  if (!Array.isArray(items)) throw Error('Invalid saved wishlist.');
+  $('#add').disabled = false;
+  $('#export').disabled = false;
+  $('#import').disabled = false;
+} catch {
+  items = [];
+  $('#notice').textContent = 'The wishlist could not be loaded. Reload to try again.';
+}
+switchSection();
