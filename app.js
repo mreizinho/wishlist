@@ -3,7 +3,10 @@ const statuses = {
   wanted: 'Wanted', priority: 'Priority', expensive: 'Too expensive',
   acquired: 'Got it', scrapped: 'Scrapped'
 };
-const currency = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+const euroAmount = new Intl.NumberFormat('en-IE', {
+  minimumFractionDigits: 2, maximumFractionDigits: 2, trailingZeroDisplay: 'stripIfInteger'
+});
+const formatPrice = amount => euroAmount.format(amount) + '€';
 const storageKey = 'lego-wishlist-v1';
 const hasLocalCatalogue = ['127.0.0.1', 'localhost'].includes(location.hostname);
 const patterns = {
@@ -103,7 +106,7 @@ function openDetail(item) {
   const fields = [
     ['Status', isSet ? statuses[item.status] : ''],
     ['Theme', item.group],
-    ['Unit price', item.price === null ? '' : currency.format(item.price)],
+    ['Unit price', item.price === null ? '' : formatPrice(item.price)],
     ['Quantity', item.quantity]
   ];
   $('#detail-fields').replaceChildren(...fields.filter(([, value]) => value !== '').map(([label, value]) => {
@@ -144,10 +147,6 @@ function card(item) {
   metadata.title = metadata.textContent;
   body.append(metadata, name);
   const foot = node('div', 'card-bottom');
-  const amount = item.price === null
-    ? (item.quantity > 1 ? 'Qty ' + item.quantity : '')
-    : item.quantity > 1 ? currency.format(item.price) + ' × ' + item.quantity + ' = ' + currency.format(item.price * item.quantity)
-      : currency.format(item.price);
   const edit = node('button', 'card-action');
   edit.type = 'button';
   edit.title = 'Edit item';
@@ -156,7 +155,8 @@ function card(item) {
   edit.addEventListener('click', () => openEditor(item));
   const actions = node('div', 'card-actions');
   actions.append(edit, link);
-  foot.append(node('span', 'amount', amount), actions);
+  if (item.quantity > 1) foot.append(node('span', 'card-meta', 'Qty ' + item.quantity));
+  foot.append(actions);
   body.append(foot);
   result.append(imageButton, body);
   return result;
@@ -186,7 +186,7 @@ function render() {
   }, { value: 0, count: 0 });
   const count = visible.length === all.length ? String(all.length) : visible.length + ' of ' + all.length;
   $('#summary').textContent = count + (all.length === 1 ? ' item' : ' items')
-    + (totals.count ? ' · ' + currency.format(totals.value) + ' still wanted' : '');
+    + (totals.count ? ' · ' + formatPrice(totals.value) + ' still wanted' : '');
   $('#items').replaceChildren(...visible.map(card));
   $('#empty').hidden = visible.length !== 0;
   $('#empty').textContent = all.length ? 'No items match these filters.' : 'Add your first ' + (section === 'sets' ? 'set' : 'minifig') + '.';

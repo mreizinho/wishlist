@@ -171,9 +171,8 @@ h2, h3, p { margin: 0; }
 .card h2 { font-size: 17px; margin: 6px 0 14px; }
 .grid[data-section="minifigs"] .card h2 { margin-block: 4px 8px; }
 .card-meta { color: var(--muted); font-size: 14px; }
-.amount { min-width: 0; color: var(--muted); font: 11px/1.35 'DM Mono', monospace; overflow-wrap: anywhere; }
 .card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
-.card-actions { display: flex; flex: none; gap: 5px; }
+.card-actions { display: flex; flex: none; gap: 5px; margin-inline-start: auto; }
 .card-action {
   display: grid; place-items: center; width: 28px; height: 28px; min-height: 28px;
   border: 1px solid var(--line); border-radius: 50%; padding: 0; background: var(--paper); text-decoration: none;
