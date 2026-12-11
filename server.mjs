@@ -38,6 +38,24 @@ const credentials = {
   tokenSecret: process.env.BRICKLINK_TOKEN_SECRET
 };
 const prices = new Map();
+const themes = new Map();
+
+async function findMinifigTheme(categoryId) {
+  if (!Number.isInteger(categoryId) || categoryId <= 0) return '';
+  if (themes.has(categoryId)) return themes.get(categoryId);
+  const url = 'https://api.bricklink.com/api/store/v1/categories/' + categoryId;
+  const response = await fetch(url, {
+    headers: { Authorization: authorization(url, credentials) },
+    signal: AbortSignal.timeout(12000)
+  });
+  const { meta, data } = await response.json();
+  if (!response.ok || Number(meta?.code) !== 200 || typeof data?.category_name !== 'string') {
+    throw Error('BrickLink theme lookup is unavailable.');
+  }
+  const theme = data.category_name.trim();
+  themes.set(categoryId, theme);
+  return theme;
+}
 
 async function findMinifigPrice(id) {
   const cached = prices.get(id);
@@ -57,7 +75,8 @@ async function findMinifig(id) {
   const { meta, data } = await response.json();
   if (Number(meta?.code) === 404 || response.status === 404) return null;
   if (!response.ok || Number(meta?.code) !== 200 || !data?.name) throw Error('BrickLink lookup is unavailable.');
-  return { id, name: data.name, image: data.image_url ? new URL(data.image_url, 'https://www.bricklink.com').href.replace(/^http:/, 'https:') : '' };
+  const group = await findMinifigTheme(data.category_id).catch(() => '');
+  return { id, name: data.name, group, image: data.image_url ? new URL(data.image_url, 'https://www.bricklink.com').href.replace(/^http:/, 'https:') : '' };
 }
 
 async function findSet(id) {
@@ -106,7 +125,7 @@ export const server = createServer(async (request, response) => {
     if (!['sets', 'minifigs'].includes(type) || !pattern.test(id)) return json(response, 400, { error: 'Enter a valid catalogue ID.' });
     if (isSet) id = id.replace(/-1$/, '');
     if (isSet && catalog.has(id)) return json(response, 200, catalog.get(id));
-    const saved = seed.find(item => item.type === type && item.id === id);
+    const saved = isSet && seed.find(item => item.type === type && item.id === id);
     if (saved) return json(response, 200, { id, name: saved.name, image: saved.image, group: saved.group });
     try {
       const item = await (isSet ? findSet(id) : findMinifig(id));

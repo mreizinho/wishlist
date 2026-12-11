@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;700&amp;family=DM+Mono:wght@400;500&amp;family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&amp;display=block" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=14">
-  <script type="module" src="./app.js?v=8"></script>
+  <link rel="stylesheet" href="./style.css?v=15">
+  <script type="module" src="./app.js?v=9"></script>
 </head>
 <body>
   <header class="masthead">
@@ -34,10 +34,6 @@
     </div>
     <div class="toolbar">
       <div class="select-control">
-        <select id="group-filter" aria-label="Filter by theme"></select>
-        <span class="material-symbols-rounded select-arrow" aria-hidden="true">expand_more</span>
-      </div>
-      <div class="select-control">
         <select id="status-filter" aria-label="Filter by status"></select>
         <span class="material-symbols-rounded select-arrow" aria-hidden="true">expand_more</span>
       </div>
@@ -53,8 +49,16 @@
       </div>
     </div>
     <p id="notice" role="status"></p>
-    <p id="empty" class="empty" hidden></p>
-    <section id="items" class="grid" aria-label="Wishlist items"></section>
+    <div id="catalogue-layout" class="catalogue-layout">
+      <aside id="theme-sidebar" class="theme-sidebar" aria-labelledby="theme-heading" hidden>
+        <h2 id="theme-heading">Themes</h2>
+        <div id="theme-tags" class="theme-tags"></div>
+      </aside>
+      <div>
+        <p id="empty" class="empty" hidden></p>
+        <section id="items" class="grid" aria-label="Wishlist items"></section>
+      </div>
+    </div>
     <footer class="data-actions">
       <button id="export" type="button" disabled><span class="material-symbols-rounded" aria-hidden="true">download</span>Export wishlist</button>
       <button id="import" type="button" disabled><span class="material-symbols-rounded" aria-hidden="true">upload</span>Import wishlist</button>

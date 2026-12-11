@@ -13,6 +13,9 @@ if (!live) {
   globalThis.fetch = async (input, options) => {
     const url = new URL(input);
     if (url.hostname === 'api.bricklink.com') {
+      if (url.pathname.endsWith('/categories/123')) {
+        return Response.json({ meta: { code: 200 }, data: { category_id: 123, category_name: 'Collectible Minifigures' } });
+      }
       if (url.pathname.endsWith('/price')) {
         assert.match(url.pathname, /\/MINIFIG\/col001\/price$/);
         assert.equal(url.searchParams.get('guide_type'), 'sold');
@@ -22,7 +25,7 @@ if (!live) {
       }
       assert.match(url.pathname, /\/MINIFIG\/col001$/);
       assert.match(options.headers.Authorization, /^OAuth /);
-      return Response.json({ meta: { code: 200 }, data: { name: 'Test minifig', image_url: '//img.bricklink.com/example.png' } });
+      return Response.json({ meta: { code: 200 }, data: { name: 'Test minifig', category_id: 123, image_url: '//img.bricklink.com/example.png' } });
     }
     assert.equal(url.hostname, 'brickset.com');
     assert.equal(JSON.parse(options.body.get('params')).setNumber, '99999999-1');
@@ -57,6 +60,7 @@ test('wishlist pages, imported data, and both catalogue lookups', async () => {
       const item = await response.json();
       assert.equal(response.status, 200, `${type} ${id}: ${item.error || response.status}`);
       assert.equal(item.id, id);
+      if (type === 'minifigs') assert.ok(live ? item.group : item.group === 'Collectible Minifigures');
       if (live) assert.ok(item.name);
       else assert.equal(item.name, expected);
     }

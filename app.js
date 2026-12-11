@@ -23,13 +23,15 @@ let draftImage = '';
 let lookupRequest;
 let priceRequest;
 let draftPriceInfo;
+let draftThemeInfo;
+const selectedThemes = new Set();
+const themeKey = theme => theme.trim().toLowerCase();
 
 function normalizeItem(item) {
   if (item.type !== 'minifigs') return item;
   const { status, ...minifig } = item;
   let group = minifig.group;
   if (/^priorit(?:y|ário)$/i.test(group)) group = '';
-  if (!group && /^sw\d/i.test(item.id)) group = 'Star Wars';
   return { ...minifig, group, priority: minifig.priority ?? status === 'priority' };
 }
 
@@ -162,14 +164,10 @@ function card(item) {
 
 function render() {
   const all = items.filter(item => item.type === section);
-  const groupFilter = $('#group-filter');
-  const group = groupFilter.value;
-  const groups = [...new Set(all.map(item => item.group).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  options(groupFilter, [['', 'All themes'], ...groups.map(name => [name, name])]);
-  groupFilter.value = groups.includes(group) ? group : '';
+  renderThemes(all);
   const query = $('#search').value.trim().toLowerCase();
   const status = $('#status-filter').value;
-  const visible = all.filter(item => (!groupFilter.value || item.group === groupFilter.value)
+  const visible = all.filter(item => (!selectedThemes.size || selectedThemes.has(themeKey(item.group)))
     && (!status || item.status === status)
     && [item.id, item.name, item.group, item.notes].some(value => value.toLowerCase().includes(query)));
   const sorters = {
@@ -194,6 +192,39 @@ function render() {
   $('#empty').textContent = all.length ? 'No items match these filters.' : 'Add your first ' + (section === 'sets' ? 'set' : 'minifig') + '.';
 }
 
+function renderThemes(itemsInSection) {
+  const byKey = new Map();
+  for (const item of itemsInSection) {
+    const key = themeKey(item.group);
+    if (key && (!byKey.has(key) || item.themeInfo?.source === 'bricklink')) byKey.set(key, item.group.trim());
+  }
+  for (const key of selectedThemes) {
+    if (!byKey.has(key)) selectedThemes.delete(key);
+  }
+  const themes = [...byKey].sort((a, b) => a[1].localeCompare(b[1]));
+  const list = $('#theme-tags');
+  const signature = JSON.stringify(themes);
+  if (list.dataset.themes !== signature) {
+    list.replaceChildren(...themes.map(([key, title]) => {
+      const button = node('button', 'theme-tag', title);
+      button.type = 'button';
+      button.dataset.key = key;
+      button.addEventListener('click', () => {
+        if (selectedThemes.has(key)) selectedThemes.delete(key);
+        else selectedThemes.add(key);
+        render();
+      });
+      return button;
+    }));
+    list.dataset.themes = signature;
+  }
+  for (const button of list.children) {
+    button.setAttribute('aria-pressed', String(selectedThemes.has(button.dataset.key)));
+  }
+  $('#theme-sidebar').hidden = !themes.length;
+  $('#catalogue-layout').classList.toggle('has-themes', themes.length > 0);
+}
+
 function switchSection() {
   section = location.hash === '#sets' ? 'sets' : 'minifigs';
   $('#items').dataset.section = section;
@@ -207,7 +238,7 @@ function switchSection() {
     else link.removeAttribute('aria-current');
   }
   $('#search').value = '';
-  $('#group-filter').value = '';
+  selectedThemes.clear();
   $('#status-filter').value = '';
   render();
 }
@@ -218,10 +249,12 @@ function openEditor(item = null) {
   editing = item;
   draftImage = item?.image || '';
   draftPriceInfo = item?.priceInfo;
+  draftThemeInfo = item?.themeInfo;
   form.reset();
   feedback.textContent = '';
   idInput.readOnly = Boolean(item);
-  lookupButton.hidden = Boolean(item) || !hasLocalCatalogue;
+  lookupButton.hidden = !hasLocalCatalogue || (Boolean(item) && section === 'sets');
+  lookupButton.textContent = item ? 'Get BrickLink theme' : 'Get details';
   if (!item && !hasLocalCatalogue) feedback.textContent = 'Enter the catalogue ID and name to add this item.';
   $('#remove').hidden = !item;
   const isSet = section === 'sets';
@@ -268,12 +301,17 @@ async function lookup() {
     const item = await response.json();
     if (!response.ok) throw Error(item.error);
     if (request.signal.aborted) return;
-    field('name').value = item.name;
-    if (!field('group').value && item.group) field('group').value = item.group;
+    if (!editing) field('name').value = item.name;
+    if (item.group && (section === 'minifigs' || !field('group').value)) {
+      field('group').value = item.group;
+      if (section === 'minifigs') draftThemeInfo = { source: 'bricklink', retrievedAt: new Date().toISOString() };
+    }
     if (!field('price').value && item.price != null) field('price').value = item.price;
-    draftImage = item.image || '';
-    feedback.textContent = 'Details found. Review them and save when ready.';
-    if (section === 'minifigs') refreshPrice();
+    if (!editing) draftImage = item.image || '';
+    feedback.textContent = section === 'minifigs' && !item.group
+      ? 'BrickLink theme unavailable. You can enter it manually.'
+      : 'Details found. Review them and save when ready.';
+    if (section === 'minifigs' && !editing) refreshPrice();
   } catch (error) {
     if (!request.signal.aborted) feedback.textContent = error.message || 'Lookup failed. Enter the name manually.';
   } finally {
@@ -308,10 +346,13 @@ async function refreshPrice() {
 }
 
 $('#refresh-price').addEventListener('click', refreshPrice);
+field('group').addEventListener('input', () => { draftThemeInfo = undefined; });
 idInput.addEventListener('input', () => {
   lookupRequest?.abort();
   priceRequest?.abort();
   if (section === 'minifigs') {
+    if (draftThemeInfo) field('group').value = '';
+    draftThemeInfo = undefined;
     draftPriceInfo = undefined;
     field('price').value = '';
   }
@@ -353,6 +394,7 @@ form.addEventListener('submit', event => {
     priority: section === 'minifigs' ? field('priority').checked : undefined,
     price: field('price').value === '' ? null : field('price').valueAsNumber,
     priceInfo: section === 'minifigs' ? draftPriceInfo : undefined,
+    themeInfo: section === 'minifigs' ? draftThemeInfo : undefined,
     quantity: field('quantity').valueAsNumber, notes: field('notes').value.trim(),
     addedAt: editing ? editing.addedAt : Date.now()
   });
@@ -429,21 +471,30 @@ importFile.addEventListener('change', async () => {
     const merged = new Map(items.map(item => [key(item), item]));
     const before = merged.size;
     let updatedPrices = 0;
+    let updatedThemes = 0;
     for (const item of data.map(normalizeItem)) {
       const current = merged.get(key(item));
       if (!current) {
         merged.set(key(item), item);
-      } else if (item.type === 'minifigs' && item.price !== null
-        && ['new', 'used'].includes(item.priceInfo?.condition)
-        && Date.parse(item.priceInfo.retrievedAt) > (Date.parse(current.priceInfo?.retrievedAt) || 0)) {
-        merged.set(key(item), { ...current, price: item.price, priceInfo: item.priceInfo });
-        updatedPrices++;
+      } else if (item.type === 'minifigs') {
+        const next = { ...current };
+        if (item.price !== null && ['new', 'used'].includes(item.priceInfo?.condition)
+          && Date.parse(item.priceInfo.retrievedAt) > (Date.parse(current.priceInfo?.retrievedAt) || 0)) {
+          Object.assign(next, { price: item.price, priceInfo: item.priceInfo });
+          updatedPrices++;
+        }
+        if (item.group && item.themeInfo?.source === 'bricklink'
+          && Date.parse(item.themeInfo.retrievedAt) > (Date.parse(current.themeInfo?.retrievedAt) || 0)) {
+          Object.assign(next, { group: item.group, themeInfo: item.themeInfo });
+          updatedThemes++;
+        }
+        merged.set(key(item), next);
       }
     }
     persist([...merged.values()]);
     render();
     const count = merged.size - before;
-    message.textContent = count + ' items imported. ' + updatedPrices + ' BrickLink prices updated.';
+    message.textContent = count + ' items imported. ' + updatedPrices + ' prices and ' + updatedThemes + ' themes updated.';
   } catch (error) {
     message.textContent = 'Import failed. ' + error.message;
   }
