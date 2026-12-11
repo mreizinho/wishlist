@@ -72,7 +72,7 @@ h2, h3, p { margin: 0; }
 .search input { width: 100%; min-width: 0; padding-left: 0; border: 0; border-radius: 0; background: transparent; }
 .search:has(input:focus-visible) { border-color: var(--accent); }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding-bottom: 36px; }
-.grid[data-section="minifigs"] { max-width: 1048px; margin-inline: auto; }
+.grid[data-section="minifigs"] { max-width: 1048px; margin-inline-start: auto; }
 .card {
   min-width: 0; background: var(--paper); border: 1px solid var(--line); box-shadow: var(--shadow);
   transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
