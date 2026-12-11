@@ -214,10 +214,12 @@ dialog::backdrop { background: #1617129c; }
   padding: 0; border-radius: 50%; background: var(--photo);
 }
 #detail {
+  --detail-copy-padding: 38px;
+  --detail-control-inset: 14px;
   width: min(840px, calc(100vw - 32px)); max-width: none; padding: 0; border: 0;
   box-shadow: 0 25px 65px #0004;
 }
-#close-detail { position: absolute; top: 12px; right: 14px; z-index: 1; }
+#close-detail { position: absolute; top: 12px; inset-inline-end: var(--detail-control-inset); z-index: 1; }
 .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
 .detail-photo {
   position: relative; display: grid; place-items: center; min-height: 360px;
@@ -226,7 +228,7 @@ dialog::backdrop { background: #1617129c; }
 .detail-photo img { position: absolute; inset: 9%; width: 82%; height: 82%; object-fit: contain; }
 .detail-photo img.fallback { inset: 25%; width: 50%; height: 50%; opacity: .5; }
 .detail-id { position: absolute; right: 18px; bottom: 18px; color: #70716d; font-size: 13px; }
-.detail-copy { display: flex; flex-direction: column; min-width: 0; padding: 36px 38px 18px; }
+.detail-copy { display: flex; flex-direction: column; min-width: 0; padding: 36px var(--detail-copy-padding) 18px; }
 .detail-copy h2 {
   padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-right: 12px;
   font-size: clamp(24px, 4vw, 38px); line-height: 1.05; overflow-wrap: anywhere;
@@ -236,6 +238,7 @@ dialog::backdrop { background: #1617129c; }
 #detail-fields dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 #detail-notes { margin-bottom: 16px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .detail-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; }
+#edit-detail { margin-inline-end: calc(var(--detail-control-inset) - var(--detail-copy-padding)); }
 .detail-link {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px;
   background: var(--photo); border: 1px solid var(--line); font-weight: 600; text-decoration: none;
@@ -256,7 +259,8 @@ dialog::backdrop { background: #1617129c; }
 @media (max-width: 600px) {
   .detail-grid { grid-template-columns: minmax(0, 1fr); }
   .detail-photo { min-height: 0; max-height: 44dvh; }
-  .detail-copy { padding: 22px 18px 18px; }
+  #detail { --detail-copy-padding: 18px; }
+  .detail-copy { padding-top: 22px; }
   .detail-copy h2 { margin-right: 0; }
 }
 .dialog-header, .dialog-actions, .lookup { display: flex; align-items: center; gap: 8px; }
