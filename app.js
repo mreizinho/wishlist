@@ -38,7 +38,8 @@ function normalizeItem(item) {
   const { status, ...minifig } = item;
   let group = minifig.group;
   if (/^priorit(?:y|ário)$/i.test(group)) group = '';
-  return { ...minifig, group, priority: minifig.priority ?? status === 'priority' };
+  const collectionState = ['owned', 'wishlist', 'none'].includes(minifig.collectionState) ? minifig.collectionState : 'wishlist';
+  return { ...minifig, group, collectionState, priority: minifig.priority ?? status === 'priority' };
 }
 
 function node(tag, className = '', content = '') {
@@ -136,6 +137,31 @@ function openDetail(item) {
   detail.showModal();
 }
 
+function minifigAction(item, state, symbol, label) {
+  const button = node('button', 'card-action collection-action');
+  const active = item.collectionState === state;
+  button.type = 'button';
+  button.dataset.state = state;
+  button.title = label;
+  button.setAttribute('aria-label', label + ' for ' + item.name);
+  button.setAttribute('aria-pressed', String(active));
+  button.append(icon(symbol));
+  button.addEventListener('click', () => {
+    try {
+      persist(items.map(entry => entry === item ? { ...entry, collectionState: active ? 'none' : state } : entry));
+    } catch {
+      $('#notice').textContent = 'Your browser could not save the wishlist.';
+      return;
+    }
+    const keyboardFocus = button.matches(':focus-visible');
+    render();
+    if (keyboardFocus) {
+      document.querySelector('[data-minifig-id="' + CSS.escape(item.id) + '"] [data-state="' + state + '"]')?.focus();
+    }
+  });
+  return button;
+}
+
 function card(item) {
   const result = node('article', 'card');
   const imageButton = node('button', 'image-button');
@@ -160,17 +186,25 @@ function card(item) {
   name.title = item.name;
   const metadata = node('p', 'card-meta', item.group ? item.id + ' · ' + item.group : item.id);
   metadata.title = metadata.textContent;
-  body.append(metadata, name);
+  if (isMinifig) {
+    result.dataset.minifigId = item.id;
+    body.append(name, metadata);
+  } else {
+    body.append(metadata, name);
+  }
   const foot = node('div', 'card-bottom');
-  const edit = node('button', 'card-action');
-  edit.type = 'button';
-  edit.title = 'Edit item';
-  edit.append(icon('edit'));
-  edit.setAttribute('aria-label', 'Edit ' + item.name);
-  edit.addEventListener('click', () => openEditor(item));
   const actions = node('div', 'card-actions');
-  actions.append(edit);
-  if (!isMinifig) actions.append(link);
+  if (isMinifig) {
+    actions.append(minifigAction(item, 'owned', 'check', 'Owned'), minifigAction(item, 'wishlist', 'favorite', 'Wishlist'));
+  } else {
+    const edit = node('button', 'card-action');
+    edit.type = 'button';
+    edit.title = 'Edit item';
+    edit.append(icon('edit'));
+    edit.setAttribute('aria-label', 'Edit ' + item.name);
+    edit.addEventListener('click', () => openEditor(item));
+    actions.append(edit, link);
+  }
   if (item.quantity > 1) foot.append(node('span', 'card-meta', 'Qty ' + item.quantity));
   foot.append(actions);
   body.append(foot);
@@ -207,7 +241,8 @@ function render() {
     return direction * sorters[sortField](a, b);
   });
   const totals = visible.reduce((result, item) => {
-    if (item.price !== null && (item.type === 'minifigs' || ['wanted', 'priority', 'expensive'].includes(item.status))) {
+    const wanted = item.type === 'minifigs' ? item.collectionState === 'wishlist' : ['wanted', 'priority', 'expensive'].includes(item.status);
+    if (item.price !== null && wanted) {
       result.value += item.price * item.quantity;
       result.count++;
     }
@@ -426,6 +461,7 @@ form.addEventListener('submit', event => {
     type: section, id, name, image: draftImage, group: field('group').value.trim(),
     status: section === 'sets' ? field('status').value : undefined,
     priority: section === 'minifigs' ? field('priority').checked : undefined,
+    collectionState: section === 'minifigs' ? editing?.collectionState ?? 'wishlist' : undefined,
     price: field('price').value === '' ? null : field('price').valueAsNumber,
     priceInfo: section === 'minifigs' ? draftPriceInfo : undefined,
     themeInfo: section === 'minifigs' ? draftThemeInfo : undefined,
