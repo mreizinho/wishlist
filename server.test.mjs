@@ -52,6 +52,7 @@ test('a restored account loads Sheets and acknowledges its pending changes', asy
     accountUser: { uid: 'user' },
     syncState: { scope: 'user:sheet', pending: [pending] },
     syncRequest: null,
+    legacyTransfer: undefined,
     syncStatus: {},
     collectorLink: {},
     ownsCachedWishlist: () => true,

@@ -1,27 +1,9 @@
-import { auth, completeGoogleSignInWithMfa } from 'https://cmcollector.com/collector-auth.js?v=2';
-import {
-  browserLocalPersistence, GoogleAuthProvider, onAuthStateChanged,
-  setPersistence, signInWithPopup, signOut
-} from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
-
-const provider = new GoogleAuthProvider();
-const ready = setPersistence(auth, browserLocalPersistence);
+import { auth } from '/collector-auth.js?v=2';
+import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
 
 export async function watchAccount(onChange, onError) {
-  await ready;
+  await auth.authStateReady();
   return onAuthStateChanged(auth, onChange, onError);
-}
-
-export async function changeAccount() {
-  if (auth.currentUser) {
-    await signOut(auth);
-    return;
-  }
-  try { await signInWithPopup(auth, provider); }
-  catch (error) {
-    if (error.code !== 'auth/multi-factor-auth-required') throw error;
-    await completeGoogleSignInWithMfa(error);
-  }
 }
 
 export async function syncAccount(user, data) {

@@ -38,7 +38,9 @@ let section = 'minifigs';
 let items = [];
 let syncState = { scope: '', pending: [] };
 let accountApi, accountUser, syncRequest, syncTimer;
-const accountButton = $('#wishlist-account');
+let legacyTransfer;
+const legacyOrigin = 'https://mreizinho.github.io';
+const legacyOpener = new URLSearchParams(location.search).get('legacy') === '1' ? window.opener : null;
 const syncStatus = $('#spreadsheet-status');
 const collectorLink = $('#collector-settings');
 const identity = item => item.type + ':' + (item.type === 'sets' ? item.id.replace(/-1$/, '') : item.id);
@@ -138,6 +140,7 @@ async function syncWishlist() {
   if (!user || syncRequest || !ownsCachedWishlist(user)) return;
   const pending = syncState.pending.slice(0, 1000);
   const legacy = syncState.scope ? [] : items.map(item => changeFor(item));
+  const transfer = legacyTransfer;
   const sent = new Set(pending.map(change => change.operation));
   const request = {};
   syncRequest = request;
@@ -145,21 +148,30 @@ async function syncWishlist() {
   collectorLink.hidden = true;
   let uploaded = false;
   try {
-    const data = await accountApi.syncAccount(user, { scope: syncState.scope, pending, legacy });
+    const data = await accountApi.syncAccount(user, transfer ? {
+      scope: transfer.scope || syncState.scope,
+      pending: [...transfer.pending, ...pending],
+      legacy: [...legacy, ...transfer.items.map(item => changeFor(normalizeItem(item)))]
+    } : { scope: syncState.scope, pending, legacy });
     if (syncRequest !== request || accountUser !== user) return;
     const remaining = syncState.pending.filter(change => !sent.has(change.operation));
     saveWishlist(applyPending(data.items.map(normalizeItem), remaining), { scope: data.scope, pending: remaining });
     syncStatus.textContent = 'Saved to Google Sheets.';
     uploaded = true;
     render();
+    if (transfer) {
+      legacyTransfer = undefined;
+      legacyOpener.postMessage({ type: 'wishlist-legacy-saved' }, legacyOrigin);
+    }
   } catch (error) {
     if (syncRequest !== request || accountUser !== user) return;
     syncStatus.textContent = error.message || 'Sync failed. Edits are saved on this device.';
     collectorLink.hidden = !['google_reconnect_required', 'spreadsheet_required'].includes(error.code);
+    if (transfer) legacyOpener.postMessage({ type: 'wishlist-legacy-error', error: syncStatus.textContent }, legacyOrigin);
   } finally {
     if (syncRequest === request) {
       syncRequest = null;
-      if (uploaded && syncState.pending.length) syncWishlist();
+      if (uploaded && (syncState.pending.length || legacyTransfer)) syncWishlist();
     }
   }
 }
@@ -171,26 +183,30 @@ function ownsCachedWishlist(user) {
 function accountChanged(user) {
   syncRequest = null;
   accountUser = user;
-  accountButton.disabled = false;
-  accountButton.textContent = user ? 'Sign out' : 'Sign in with Google';
-  collectorLink.hidden = true;
+  collectorLink.hidden = !!user;
   const allowed = ownsCachedWishlist(user);
   if (syncState.scope) items = allowed ? JSON.parse(localStorage.getItem(syncStorageKey)).items.map(normalizeItem) : [];
   for (const id of ['add', 'export', 'import']) $('#' + id).disabled = !allowed;
   if (editor.open) editor.close();
   if (detail.open) detail.close();
   syncStatus.textContent = user && !allowed ? 'Sign in with the account that saved the wishlist on this device.'
-    : user ? '' : 'Sign in to sync your wishlist across devices.';
+    : user ? '' : 'Sign in to Collector to open your wishlist.';
   render();
+  if (legacyOpener && allowed && user) legacyOpener.postMessage({ type: 'wishlist-legacy-ready' }, legacyOrigin);
+  if (legacyOpener && !user) legacyOpener.postMessage({
+    type: 'wishlist-legacy-error', error: 'Sign in to Collector, then try moving the saved edits again.'
+  }, legacyOrigin);
   if (allowed && user) syncWishlist();
 }
 
-accountButton.addEventListener('click', async () => {
-  accountButton.disabled = true;
-  try { await accountApi.changeAccount(); }
-  catch (error) { syncStatus.textContent = error.message; }
-  finally { accountButton.disabled = false; }
+if (legacyOpener) window.addEventListener('message', event => {
+  const data = event.data;
+  if (event.origin !== legacyOrigin || event.source !== legacyOpener || data?.type !== 'wishlist-legacy-edits'
+    || !accountUser || typeof data.scope !== 'string' || !Array.isArray(data.pending) || !Array.isArray(data.items)) return;
+  legacyTransfer = data;
+  syncWishlist();
 });
+
 window.addEventListener('online', syncWishlist);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncWishlist(); });
 setInterval(() => { if (!document.hidden && !editor.open && !detail.open) syncWishlist(); }, 60000);
@@ -1034,9 +1050,8 @@ try {
       items = [];
       for (const id of ['add', 'export', 'import']) $('#' + id).disabled = true;
     }
-    import('./wishlist-account.js?v=1').then(module => {
+    import('./wishlist-account.js?v=2').then(module => {
       accountApi = module;
-      accountButton.hidden = false;
       return module.watchAccount(accountChanged, error => { syncStatus.textContent = error.message; });
     }).catch(error => { syncStatus.textContent = error.message; });
   }

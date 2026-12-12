@@ -26,7 +26,8 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: |
           mkdir dist
-          cp index.html app.js wishlist-account.js style.css figure.svg recent-minifigs.json dist/
+          cp pages-entry.html dist/index.html
+          cp pages-entry.js dist/
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}

@@ -1,6 +1,6 @@
 # LEGO Wishlist
 
-Open the [GitHub Pages site](https://mreizinho.github.io/wishlist/) and choose **Sign in with Google**. Use the same account as CMCollector. Wishlist loads the **Wishlist Minifigs** and **Wishlist Sets** tabs automatically whenever you return. The first sign-in brings over items saved in that browser. Changes you make offline sync when you go back online.
+Open [Wishlist in Collector](https://cmcollector.com/wishlist/) or use the hard-hat icon in Collector. Wishlist shares Collector’s sign-in and loads the **Wishlist Minifigs** and **Wishlist Sets** tabs automatically. Changes you make offline sync when you go back online. The former GitHub Pages address forwards to Collector and offers to move browser-only edits if it finds any.
 
 Run `node server.mjs` from this repository (Node.js 22 or newer) and open the [local app](http://127.0.0.1:4177/) for catalogue lookups.
 
