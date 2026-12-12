@@ -119,7 +119,8 @@ nav a[aria-current] { background: var(--ink); color: var(--paper); }
     box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 18%, transparent);
   }
 }
-.intro { padding-block: 25px 10px; }
+.intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-block: 25px 10px; }
+#spreadsheet-status:not(:empty) { margin-bottom: 10px; }
 h2, h3, p { margin: 0; }
 .summary { color: var(--muted); font-size: 14px; }
 .search-bar { display: grid; grid-template-columns: minmax(0, 1fr) 48px; margin-bottom: 16px; }

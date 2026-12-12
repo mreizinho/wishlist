@@ -1,6 +1,6 @@
 # LEGO Wishlist
 
-Open the [GitHub Pages site](https://mreizinho.github.io/wishlist/) to add and manage entries manually. On the local app, use **Export wishlist**, then use **Import wishlist** on the hosted site to bring over entries. Both versions store edits in the current browser.
+Open the [GitHub Pages site](https://mreizinho.github.io/wishlist/) and choose **Connect spreadsheet**. Sign in to CMCollector and connect your personal spreadsheet there first. Keep the connection window open while you use Wishlist. The first connection brings over items saved in your browser and subsequent connections load the **Wishlist Minifigs** and **Wishlist Sets** tabs. Changes made while disconnected sync when you reconnect.
 
 Run `node server.mjs` from this repository (Node.js 22 or newer) and open the [local app](http://127.0.0.1:4177/) for catalogue lookups.
 
@@ -14,4 +14,4 @@ The local Minifigs editor uses the BrickLink average sold price for the last six
 
 Minifig lookups use BrickLink's primary catalogue category as the theme. Use **Get BrickLink theme** when editing an existing minifig locally. Export and import merges newer BrickLink themes into matching hosted entries. The sidebar lists the distinct themes in the current section, and selecting multiple tags shows items in any selected theme.
 
-The optional, git-ignored `wishlist-seed.json` contains the first import from the visible Minifigs and Sets tabs. A browser copies the snapshot on its first visit. Later edits live in that browser's local storage. Use the same browser profile and URL to return to the saved list. This version runs locally and has no live Google Sheets sync.
+The optional, git-ignored `wishlist-seed.json` contains the original import from the visible Minifigs and Sets tabs and can still seed the local server. The hosted app uses the spreadsheet connection. Edit items through Wishlist. The spreadsheet records item changes in order so edits from separate devices can be combined.

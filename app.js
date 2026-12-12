@@ -8,6 +8,8 @@ const euroAmount = new Intl.NumberFormat('en-IE', {
 });
 const formatPrice = amount => euroAmount.format(amount) + '€';
 const storageKey = 'lego-wishlist-v1';
+const syncStorageKey = 'lego-wishlist-sheets-v1';
+const collectorOrigin = 'https://cmcollector.com';
 const hasLocalCatalogue = ['127.0.0.1', 'localhost'].includes(location.hostname);
 const patterns = {
   minifigs: /^[a-z0-9][a-z0-9_-]{0,39}$/,
@@ -34,6 +36,11 @@ let recentCatalogue;
 const feedback = $('#feedback');
 let section = 'minifigs';
 let items = [];
+let syncState = { scope: '', pending: [] };
+let syncPopup, syncReady = false, syncRequest, syncTimer;
+const syncButton = $('#connect-spreadsheet');
+const syncStatus = $('#spreadsheet-status');
+const identity = item => item.type + ':' + (item.type === 'sets' ? item.id.replace(/-1$/, '') : item.id);
 let editing = null;
 let draftImage = '';
 let lookupRequest;
@@ -86,10 +93,107 @@ function setView(view) {
   }
 }
 
-function persist(next) {
-  localStorage.setItem(storageKey, JSON.stringify(next));
+function saveWishlist(next, state) {
+  localStorage.setItem(syncStorageKey, JSON.stringify({ ...state, items: next }));
+  syncState = state;
   items = next;
 }
+
+function changeFor(item, value = item) {
+  return { type: item.type, id: item.id, item: value, operation: crypto.randomUUID() };
+}
+
+function applyPending(remote, pending) {
+  const next = new Map(remote.map(item => [identity(item), item]));
+  for (const change of pending) {
+    const key = identity(change);
+    if (change.item) next.set(key, change.item);
+    else next.delete(key);
+  }
+  return [...next.values()];
+}
+
+function persist(next) {
+  const pending = [...syncState.pending];
+  if (syncState.scope || syncRequest) {
+    const before = new Map(items.map(item => [identity(item), item]));
+    for (const item of next) {
+      const key = identity(item);
+      if (JSON.stringify(before.get(key)) !== JSON.stringify(item)) pending.push(changeFor(item));
+      before.delete(key);
+    }
+    for (const item of before.values()) pending.push(changeFor(item, null));
+  }
+  saveWishlist(next, { ...syncState, pending });
+  if (syncState.scope) {
+    syncStatus.textContent = 'Changes saved on this device. Waiting for Google Sheets.';
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncWishlist, 250);
+  }
+}
+
+function syncWishlist() {
+  if (syncRequest || !syncReady || !syncPopup || syncPopup.closed) {
+    if (syncPopup?.closed) {
+      syncReady = false;
+      syncButton.textContent = 'Reconnect spreadsheet';
+    }
+    return;
+  }
+  const requestId = crypto.randomUUID();
+  const pending = syncState.pending.slice(0, 1000);
+  const legacy = syncState.scope ? [] : items.map(item => changeFor(item));
+  const timer = setTimeout(() => {
+    syncRequest = null;
+    syncStatus.textContent = 'Sync timed out. Your edits are saved on this device.';
+    syncButton.textContent = 'Retry spreadsheet sync';
+  }, 90000);
+  syncRequest = { requestId, timer, sent: new Set(pending.map(change => change.operation)) };
+  syncStatus.textContent = 'Syncing with Google Sheets…';
+  syncPopup.postMessage({ type: 'wishlist-sheets-sync', requestId, scope: syncState.scope, pending, legacy }, collectorOrigin);
+}
+
+syncButton.addEventListener('click', () => {
+  if (syncPopup && !syncPopup.closed && syncReady) {
+    syncWishlist();
+    return;
+  }
+  syncReady = false;
+  syncPopup = window.open(collectorOrigin + '/wishlist-sheets.html', '_blank', 'popup,width=460,height=300');
+  syncStatus.textContent = syncPopup ? 'Connecting to Google Sheets…' : 'Allow pop-ups to connect Google Sheets.';
+});
+
+window.addEventListener('message', event => {
+  if (event.origin !== collectorOrigin || event.source !== syncPopup) return;
+  const data = event.data;
+  if (data?.type === 'wishlist-sheets-ready') {
+    syncReady = true;
+    syncWishlist();
+    return;
+  }
+  if (data?.type !== 'wishlist-sheets-result' || !syncRequest || data.requestId !== syncRequest.requestId) return;
+  const { sent, timer } = syncRequest;
+  clearTimeout(timer);
+  syncRequest = null;
+  if (data.error) {
+    syncStatus.textContent = data.error;
+    syncButton.textContent = 'Retry spreadsheet sync';
+    return;
+  }
+  try {
+    const pending = syncState.pending.filter(change => !sent.has(change.operation));
+    saveWishlist(applyPending(data.items.map(normalizeItem), pending), { scope: data.scope, pending });
+    syncButton.textContent = 'Sync with spreadsheet';
+    syncStatus.textContent = 'Saved to Google Sheets.';
+    render();
+    if (pending.length) syncWishlist();
+  } catch {
+    syncStatus.textContent = 'Google Sheets synced, but this browser could not update its local copy.';
+  }
+});
+window.addEventListener('online', syncWishlist);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncWishlist(); });
+setInterval(() => { if (!document.hidden && !editor.open && !detail.open) syncWishlist(); }, 60000);
 
 function catalogueLink(item, className) {
   const link = node('a', className);
@@ -461,7 +565,6 @@ function setImportEntry(open) {
 }
 
 function hostedBrickLinkLookup(code, signal) {
-  const collectorOrigin = 'https://cmcollector.com';
   const popup = window.open(collectorOrigin + '/wishlist-bricklink.html', 'wishlist-bricklink', 'popup,width=460,height=240');
   if (!popup) return Promise.reject(Error('Allow the CMCollector popup and try the import again.'));
   return new Promise((resolve, reject) => {
@@ -909,8 +1012,12 @@ updateSortMenu();
 try {
   setTheme(localStorage.getItem('lego-wishlist-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   setView(localStorage.getItem('lego-wishlist-view') === 'list' ? 'list' : 'grid');
+  const synced = JSON.parse(localStorage.getItem(syncStorageKey) || 'null');
   const saved = localStorage.getItem(storageKey);
-  if (saved !== null) {
+  if (synced && Array.isArray(synced.items) && Array.isArray(synced.pending)) {
+    items = synced.items;
+    syncState = { scope: synced.scope, pending: synced.pending };
+  } else if (saved !== null) {
     items = JSON.parse(saved);
   } else if (hasLocalCatalogue) {
     const response = await fetch('./api/seed');
@@ -922,6 +1029,10 @@ try {
   $('#add').disabled = false;
   $('#export').disabled = false;
   $('#import').disabled = false;
+  syncButton.disabled = false;
+  if (syncState.scope) syncStatus.textContent = syncState.pending.length
+    ? 'Connect to send the changes saved on this device.'
+    : 'Connect to refresh your saved wishlist.';
 } catch {
   items = [];
   $('#notice').textContent = 'The wishlist could not be loaded. Reload to try again.';

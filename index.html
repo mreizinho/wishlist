@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;700&amp;family=DM+Mono:wght@400;500&amp;family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&amp;display=block" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=30">
-  <script type="module" src="./app.js?v=23"></script>
+  <link rel="stylesheet" href="./style.css?v=31">
+  <script type="module" src="./app.js?v=24"></script>
 </head>
 <body>
   <header class="masthead">
@@ -27,7 +27,9 @@
   <main class="shell">
     <div class="intro">
       <p id="summary" class="summary" aria-live="polite"></p>
+      <button id="connect-spreadsheet" type="button" disabled>Connect spreadsheet</button>
     </div>
+    <p id="spreadsheet-status" class="summary" role="status"></p>
     <div class="search-bar">
       <label class="search" for="search"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="search" type="search" placeholder="Search name, ID or group…" aria-label="Search wishlist"></label>
       <button id="add" class="add-figure" type="button" aria-label="Add minifig" title="Add minifig"><span class="material-symbols-rounded" aria-hidden="true">add</span></button>
