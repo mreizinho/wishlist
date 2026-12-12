@@ -1,6 +1,6 @@
 # LEGO Wishlist
 
-Open the [GitHub Pages site](https://mreizinho.github.io/wishlist/) and choose **Connect spreadsheet**. Sign in to CMCollector and connect your personal spreadsheet there first. Keep the connection window open while you use Wishlist. The first connection brings over items saved in your browser and subsequent connections load the **Wishlist Minifigs** and **Wishlist Sets** tabs. Changes made while disconnected sync when you reconnect.
+Open the [GitHub Pages site](https://mreizinho.github.io/wishlist/) and choose **Sign in with Google**. Use the same account as CMCollector. Wishlist loads the **Wishlist Minifigs** and **Wishlist Sets** tabs automatically whenever you return. The first sign-in brings over items saved in that browser. Changes you make offline sync when you go back online.
 
 Run `node server.mjs` from this repository (Node.js 22 or newer) and open the [local app](http://127.0.0.1:4177/) for catalogue lookups.
 

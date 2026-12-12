@@ -37,9 +37,10 @@ const feedback = $('#feedback');
 let section = 'minifigs';
 let items = [];
 let syncState = { scope: '', pending: [] };
-let syncPopup, syncReady = false, syncRequest, syncTimer;
-const syncButton = $('#connect-spreadsheet');
+let accountApi, accountUser, syncRequest, syncTimer;
+const accountButton = $('#wishlist-account');
 const syncStatus = $('#spreadsheet-status');
+const collectorLink = $('#collector-settings');
 const identity = item => item.type + ':' + (item.type === 'sets' ? item.id.replace(/-1$/, '') : item.id);
 let editing = null;
 let draftImage = '';
@@ -125,71 +126,70 @@ function persist(next) {
     for (const item of before.values()) pending.push(changeFor(item, null));
   }
   saveWishlist(next, { ...syncState, pending });
-  if (syncState.scope) {
+  if (accountUser || syncState.scope) {
     syncStatus.textContent = 'Changes saved on this device. Waiting for Google Sheets.';
     clearTimeout(syncTimer);
     syncTimer = setTimeout(syncWishlist, 250);
   }
 }
 
-function syncWishlist() {
-  if (syncRequest || !syncReady || !syncPopup || syncPopup.closed) {
-    if (syncPopup?.closed) {
-      syncReady = false;
-      syncButton.textContent = 'Reconnect spreadsheet';
-    }
-    return;
-  }
-  const requestId = crypto.randomUUID();
+async function syncWishlist() {
+  const user = accountUser;
+  if (!user || syncRequest || !ownsCachedWishlist(user)) return;
   const pending = syncState.pending.slice(0, 1000);
   const legacy = syncState.scope ? [] : items.map(item => changeFor(item));
-  const timer = setTimeout(() => {
-    syncRequest = null;
-    syncStatus.textContent = 'Sync timed out. Your edits are saved on this device.';
-    syncButton.textContent = 'Retry spreadsheet sync';
-  }, 90000);
-  syncRequest = { requestId, timer, sent: new Set(pending.map(change => change.operation)) };
+  const sent = new Set(pending.map(change => change.operation));
+  const request = {};
+  syncRequest = request;
   syncStatus.textContent = 'Syncing with Google Sheets…';
-  syncPopup.postMessage({ type: 'wishlist-sheets-sync', requestId, scope: syncState.scope, pending, legacy }, collectorOrigin);
-}
-
-syncButton.addEventListener('click', () => {
-  if (syncPopup && !syncPopup.closed && syncReady) {
-    syncWishlist();
-    return;
-  }
-  syncReady = false;
-  syncPopup = window.open(collectorOrigin + '/wishlist-sheets.html', '_blank', 'popup,width=460,height=300');
-  syncStatus.textContent = syncPopup ? 'Connecting to Google Sheets…' : 'Allow pop-ups to connect Google Sheets.';
-});
-
-window.addEventListener('message', event => {
-  if (event.origin !== collectorOrigin || event.source !== syncPopup) return;
-  const data = event.data;
-  if (data?.type === 'wishlist-sheets-ready') {
-    syncReady = true;
-    syncWishlist();
-    return;
-  }
-  if (data?.type !== 'wishlist-sheets-result' || !syncRequest || data.requestId !== syncRequest.requestId) return;
-  const { sent, timer } = syncRequest;
-  clearTimeout(timer);
-  syncRequest = null;
-  if (data.error) {
-    syncStatus.textContent = data.error;
-    syncButton.textContent = 'Retry spreadsheet sync';
-    return;
-  }
+  collectorLink.hidden = true;
+  let uploaded = false;
   try {
+    const data = await accountApi.syncAccount(user, { scope: syncState.scope, pending, legacy });
+    if (syncRequest !== request || accountUser !== user) return;
     const pending = syncState.pending.filter(change => !sent.has(change.operation));
     saveWishlist(applyPending(data.items.map(normalizeItem), pending), { scope: data.scope, pending });
-    syncButton.textContent = 'Sync with spreadsheet';
     syncStatus.textContent = 'Saved to Google Sheets.';
+    uploaded = true;
     render();
-    if (pending.length) syncWishlist();
-  } catch {
-    syncStatus.textContent = 'Google Sheets synced, but this browser could not update its local copy.';
+  } catch (error) {
+    if (syncRequest !== request || accountUser !== user) return;
+    syncStatus.textContent = error.message || 'Sync failed. Edits are saved on this device.';
+    collectorLink.hidden = !['google_reconnect_required', 'spreadsheet_required'].includes(error.code);
+  } finally {
+    if (syncRequest === request) {
+      syncRequest = null;
+      if (uploaded && syncState.pending.length) syncWishlist();
+    }
   }
+}
+
+function ownsCachedWishlist(user) {
+  return !syncState.scope || !!user && syncState.scope.split(':')[0] === user.uid;
+}
+
+function accountChanged(user) {
+  syncRequest = null;
+  accountUser = user;
+  accountButton.disabled = false;
+  accountButton.textContent = user ? 'Sign out' : 'Sign in with Google';
+  collectorLink.hidden = true;
+  const allowed = ownsCachedWishlist(user);
+  if (syncState.scope) items = allowed ? JSON.parse(localStorage.getItem(syncStorageKey)).items.map(normalizeItem) : [];
+  for (const id of ['add', 'export', 'import']) $('#' + id).disabled = !allowed;
+  if (editor.open) editor.close();
+  if (detail.open) detail.close();
+  syncStatus.textContent = user && !allowed ? 'Sign in with the account that saved the wishlist on this device.'
+    : user ? '' : 'Sign in to sync your wishlist across devices.';
+  render();
+  if (allowed && user) syncWishlist();
+}
+
+accountButton.addEventListener('click', async () => {
+  accountButton.disabled = true;
+  try { await accountApi.changeAccount(); }
+  catch (error) { syncStatus.textContent = error.message; }
+  finally { accountButton.disabled = false; }
 });
 window.addEventListener('online', syncWishlist);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncWishlist(); });
@@ -1029,10 +1029,17 @@ try {
   $('#add').disabled = false;
   $('#export').disabled = false;
   $('#import').disabled = false;
-  syncButton.disabled = false;
-  if (syncState.scope) syncStatus.textContent = syncState.pending.length
-    ? 'Connect to send the changes saved on this device.'
-    : 'Connect to refresh your saved wishlist.';
+  if (!hasLocalCatalogue) {
+    if (syncState.scope) {
+      items = [];
+      for (const id of ['add', 'export', 'import']) $('#' + id).disabled = true;
+    }
+    import('./wishlist-account.js?v=1').then(module => {
+      accountApi = module;
+      accountButton.hidden = false;
+      return module.watchAccount(accountChanged, error => { syncStatus.textContent = error.message; });
+    }).catch(error => { syncStatus.textContent = error.message; });
+  }
 } catch {
   items = [];
   $('#notice').textContent = 'The wishlist could not be loaded. Reload to try again.';
