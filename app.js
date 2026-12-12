@@ -147,8 +147,8 @@ async function syncWishlist() {
   try {
     const data = await accountApi.syncAccount(user, { scope: syncState.scope, pending, legacy });
     if (syncRequest !== request || accountUser !== user) return;
-    const pending = syncState.pending.filter(change => !sent.has(change.operation));
-    saveWishlist(applyPending(data.items.map(normalizeItem), pending), { scope: data.scope, pending });
+    const remaining = syncState.pending.filter(change => !sent.has(change.operation));
+    saveWishlist(applyPending(data.items.map(normalizeItem), remaining), { scope: data.scope, pending: remaining });
     syncStatus.textContent = 'Saved to Google Sheets.';
     uploaded = true;
     render();

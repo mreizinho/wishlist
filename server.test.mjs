@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import vm from 'node:vm';
 
 const live = process.env.WISHLIST_LIVE_TEST === '1' || process.argv.includes('--live');
 const clientFetch = globalThis.fetch;
@@ -39,6 +41,40 @@ process.env.WISHLIST_PORT = '0';
 const { server } = await import('./server.mjs');
 if (!server.listening) await once(server, 'listening');
 const origin = `http://127.0.0.1:${server.address().port}`;
+
+test('a restored account loads Sheets and acknowledges its pending changes', async () => {
+  const source = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  const sync = source.slice(source.indexOf('async function syncWishlist()'), source.indexOf('function ownsCachedWishlist'));
+  const pending = { operation: 'queued-edit' };
+  const item = { id: 'sw001', type: 'minifigs' };
+  const writes = [];
+  const context = {
+    accountUser: { uid: 'user' },
+    syncState: { scope: 'user:sheet', pending: [pending] },
+    syncRequest: null,
+    syncStatus: {},
+    collectorLink: {},
+    ownsCachedWishlist: () => true,
+    accountApi: {
+      async syncAccount(user, data) {
+        assert.equal(user.uid, 'user');
+        assert.equal(data.pending[0], pending);
+        return { items: [item], scope: 'user:sheet' };
+      }
+    },
+    normalizeItem: value => value,
+    applyPending: items => items,
+    saveWishlist(items, state) {
+      writes.push(items);
+      context.syncState = state;
+    },
+    render() {}
+  };
+  await vm.runInNewContext(sync + '\nsyncWishlist()', context);
+  assert.equal(context.syncStatus.textContent, 'Saved to Google Sheets.');
+  assert.equal(writes[0][0], item);
+  assert.equal(context.syncState.pending.length, 0);
+});
 
 test('wishlist pages, imported data, and both catalogue lookups', async () => {
   try {
